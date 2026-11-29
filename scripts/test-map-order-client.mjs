@@ -61,6 +61,25 @@ const REJECT_UI_MESSAGE = `${REJECT_MESSAGE}。${client.LINE_CONTACT_HINT}`;
   assert.equal(resolve(200, null).kind, 'unconfirmed');
 }
 
+// ── 1b. 購物車單價解析：正常格式照讀，解析不出來回 0，不產生 NaN ────────────────
+{
+  const p = client.parseCartUnitPrice;
+  assert.equal(p('$1,990'), 1990);
+  assert.equal(p('NT$ 150'), 150);
+  assert.equal(p('nt$ 150'), 150);
+  assert.equal(p('1990'), 1990);
+  assert.equal(p('$1,490.5'), 1490.5); // 舊算法會讀成 14905
+  assert.equal(p('時價'), 0);
+  assert.equal(p(''), 0);
+  assert.equal(p('1.2.3'), 0);
+  assert.equal(p(299), 299);
+  assert.equal(p(Number.NaN), 0);
+  assert.equal(p(-5), 0);
+  // index.tsx 不再自己用 parseInt 解析價格，全部走同一個函式
+  const indexSource = readFileSync(new URL('../index.tsx', import.meta.url), 'utf8');
+  assert.doesNotMatch(indexSource, /parseInt\([^)]*price/i);
+}
+
 // ── 2. 真正的 confirmAndSend（從 index.tsx 抽出），所有外部請求都攔截 ─────────────
 const indexSrc = readFileSync(new URL('../index.tsx', import.meta.url), 'utf8');
 const confirmAndSendSrc = indexSrc.match(/const confirmAndSend = (async \(\) => \{[\s\S]*?\n  \});/)[1];

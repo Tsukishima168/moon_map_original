@@ -17,6 +17,7 @@ import {
   buildDiscordOrderPayload,
   buildGaPurchasePayload,
   buildLineOrderMessage,
+  parseCartUnitPrice,
   resolveMapOrderOutcome,
 } from './lib/map-order-client';
 import {
@@ -787,8 +788,7 @@ const App = () => {
   // Helper: Calculate Total Price
   const calculateTotal = () => {
     return cart.reduce((total, item) => {
-      // Remove non-numeric chars (e.g. "nt$ 150" -> "150")
-      const priceVal = parseInt(item.price.replace(/[^\d]/g, ''), 10) || 0;
+      const priceVal = parseCartUnitPrice(item.price);
       return total + (priceVal * item.count);
     }, 0);
   };
@@ -1036,7 +1036,7 @@ const App = () => {
 
   // --- CART FUNCTIONS ---
   const addCartItem = (itemName: string, spec: string, price: string) => {
-    const priceValue = parseInt(price.replace(/[^\d]/g, ''), 10) || 0;
+    const priceValue = parseCartUnitPrice(price);
 
     setCart(prev => {
       const existingIndex = prev.findIndex(i => i.name === itemName && i.spec === spec);
@@ -1220,7 +1220,7 @@ const App = () => {
       const existingItem = prev.find(i => i.name === itemName && i.spec === spec);
       if (!existingItem) return prev;
 
-      const priceValue = parseInt(existingItem.price.replace(/[^\d]/g, ''), 10) || 0;
+      const priceValue = parseCartUnitPrice(existingItem.price);
       const nextCount = existingItem.count + delta;
 
       track(delta > 0 ? 'add_to_cart' : 'remove_from_cart', {
@@ -1308,7 +1308,7 @@ const App = () => {
 
     // GA4: Track begin checkout
     const totalAmount = cart.reduce((sum, item) => {
-      return sum + parseInt(item.price.replace(/[^\d]/g, ''), 10) * item.count;
+      return sum + parseCartUnitPrice(item.price) * item.count;
     }, 0);
 
     track('begin_checkout', {
@@ -1317,7 +1317,7 @@ const App = () => {
       items: cart.map(item => ({
         item_name: item.name,
         item_variant: item.spec,
-        price: parseInt(item.price.replace(/[^\d]/g, ''), 10),
+        price: parseCartUnitPrice(item.price),
         quantity: item.count
       }))
     });
@@ -1419,9 +1419,9 @@ const App = () => {
             items: cart.map(item => ({
               item_name: item.name,
               item_spec: item.spec,
-              unit_price: parseInt(item.price.replace(/[^\d]/g, ''), 10),
+              unit_price: parseCartUnitPrice(item.price),
               quantity: item.count,
-              subtotal: parseInt(item.price.replace(/[^\d]/g, ''), 10) * item.count,
+              subtotal: parseCartUnitPrice(item.price) * item.count,
             })),
           }),
         });
@@ -3915,7 +3915,7 @@ const App = () => {
               <div className="modal-body">
                 <div style={{ marginBottom: '20px', maxHeight: '30vh', overflowY: 'auto' }}>
                   {cart.map((item, idx) => {
-                    const unitPrice = parseInt(item.price.replace(/[^\d]/g, ''), 10) || 0;
+                    const unitPrice = parseCartUnitPrice(item.price);
 
                     return (
                       <div
