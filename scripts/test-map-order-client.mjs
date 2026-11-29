@@ -216,7 +216,17 @@ for (const api of [{ status: 500, body: { error: 'Internal server error' } }, { 
   };
   const notify = async (body) => {
     const res = { statusCode: 0, body: null, status(code) { this.statusCode = code; return this; }, json(value) { this.body = value; return this; } };
-    await notifyHandler({ method: 'POST', headers: { origin: 'https://map.kiwimu.com' }, body }, res);
+    // 測試環境沒有 Supabase env，handler 會 console.error 一個帶堆疊的錯誤；堆疊裡含整段
+    // data: URL 打包程式碼（每行 >1MB），會灌爆 CI 紀錄。這裡只收第一個參數字串，不印出來。
+    const originalError = console.error;
+    const errors = [];
+    console.error = (first) => { errors.push(String(first)); };
+    try {
+      await notifyHandler({ method: 'POST', headers: { origin: 'https://map.kiwimu.com' }, body }, res);
+    } finally {
+      console.error = originalError;
+    }
+    assert.ok(errors.every((line) => line.length < 500), 'console.error 不應印出超長內容');
     assert.equal(res.statusCode, 200);
     return sent.at(-1);
   };
