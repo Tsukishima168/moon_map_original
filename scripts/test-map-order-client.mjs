@@ -61,6 +61,25 @@ const REJECT_UI_MESSAGE = `${REJECT_MESSAGE}。${client.LINE_CONTACT_HINT}`;
   assert.equal(resolve(200, null).kind, 'unconfirmed');
 }
 
+// ── 1b. 購物車單價解析：正常格式照讀，解析不出來回 0，不產生 NaN ────────────────
+{
+  const p = client.parseCartUnitPrice;
+  assert.equal(p('$1,990'), 1990);
+  assert.equal(p('NT$ 150'), 150);
+  assert.equal(p('nt$ 150'), 150);
+  assert.equal(p('1990'), 1990);
+  assert.equal(p('$1,490.5'), 1490.5); // 舊算法會讀成 14905
+  assert.equal(p('時價'), 0);
+  assert.equal(p(''), 0);
+  assert.equal(p('1.2.3'), 0);
+  assert.equal(p(299), 299);
+  assert.equal(p(Number.NaN), 0);
+  assert.equal(p(-5), 0);
+  // index.tsx 不再自己用 parseInt 解析價格，全部走同一個函式
+  const indexSource = readFileSync(new URL('../index.tsx', import.meta.url), 'utf8');
+  assert.doesNotMatch(indexSource, /parseInt\([^)]*price/i);
+}
+
 // ── 2. 真正的 confirmAndSend（從 index.tsx 抽出），所有外部請求都攔截 ─────────────
 const indexSrc = readFileSync(new URL('../index.tsx', import.meta.url), 'utf8');
 const confirmAndSendSrc = indexSrc.match(/const confirmAndSend = (async \(\) => \{[\s\S]*?\n  \});/)[1];
@@ -197,7 +216,17 @@ for (const api of [{ status: 500, body: { error: 'Internal server error' } }, { 
   };
   const notify = async (body) => {
     const res = { statusCode: 0, body: null, status(code) { this.statusCode = code; return this; }, json(value) { this.body = value; return this; } };
-    await notifyHandler({ method: 'POST', headers: { origin: 'https://map.kiwimu.com' }, body }, res);
+    // 測試環境沒有 Supabase env，handler 會 console.error 一個帶堆疊的錯誤；堆疊裡含整段
+    // data: URL 打包程式碼（每行 >1MB），會灌爆 CI 紀錄。這裡只收第一個參數字串，不印出來。
+    const originalError = console.error;
+    const errors = [];
+    console.error = (first) => { errors.push(String(first)); };
+    try {
+      await notifyHandler({ method: 'POST', headers: { origin: 'https://map.kiwimu.com' }, body }, res);
+    } finally {
+      console.error = originalError;
+    }
+    assert.ok(errors.every((line) => line.length < 500), 'console.error 不應印出超長內容');
     assert.equal(res.statusCode, 200);
     return sent.at(-1);
   };

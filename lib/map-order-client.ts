@@ -40,9 +40,16 @@ const MAX_ERROR_MESSAGE_LENGTH = 200;
 // 伺服器的拒單訊息是寫給顧客看的中文；舊的英文技術訊息（Invalid ...）不直接丟給顧客。
 const CUSTOMER_READABLE = /[㐀-鿿]/;
 
-/** 與既有購物車算法一致："$1,990" → 1990。 */
-export function parseCartUnitPrice(price: string): number {
-  return parseInt(String(price).replace(/[^\d]/g, ''), 10) || 0;
+/**
+ * 購物車單價："$1,990" → 1990、"NT$ 150" → 150、"$1,490.5" → 1490.5。
+ * 解析不出來（空字串、"時價"、多個小數點）一律回 0，不讓 NaN 流進總額、GA4 或送單內容
+ * （伺服器對 unit_price 只接受有限數字，NaN 會變成 null 被 400 拒單）。
+ * 正式金額仍以伺服器依資料庫重算為準，這裡只影響前端顯示與送單時的參考值。
+ */
+export function parseCartUnitPrice(price: string | number): number {
+  if (typeof price === 'number') return Number.isFinite(price) && price >= 0 ? price : 0;
+  const value = Number(String(price).replace(/[^\d.]/g, ''));
+  return Number.isFinite(value) && value >= 0 ? value : 0;
 }
 
 export function cartToOrderLines(cart: CheckoutCartLine[]): OrderLine[] {
