@@ -1,31 +1,115 @@
 /**
- * 建置時產生的靜態檔（由 scripts/vercel-build.mjs 呼叫；純函式部分由 test-static-pages.mjs 測試）。
+ * 靜態頁產生器（由 scripts/vercel-build.mjs 與 scripts/menu-page.mjs 使用；純函式由 test-static-pages.mjs 測試）。
  *
- * 1. menu.html：/menu 專用的 HTML。原始碼就帶對標題與標準網址，不必等 JavaScript 改寫。
+ * 1. /menu 的 HTML：原始碼就有正確標題、標準網址與文字版菜單，不執行 JavaScript 也讀得到。
+ *    菜單文字由 scripts/menu-page.mjs 每小時依正式菜單重新產生，價格與季節品不會停在建置當天。
  * 2. menu.json：讀不到 /api/menu 時的備用菜單。建置時從正式菜單更新，避免價格過期。
  */
 
+export const MENU_API_URL = 'https://map.kiwimu.com/api/menu'
 export const MENU_URL = 'https://map.kiwimu.com/menu'
-export const MENU_TITLE = '月島甜點 | 甜點目錄' // 與 index.tsx 的 /menu 分頁標題一致
+export const MENU_TITLE = '台南安南區甜點菜單｜千層、戚風、巴斯克、提拉米蘇｜月島甜點' // 與 index.tsx 的 /menu 分頁標題一致
+
+// 與 src/config/site.ts 的 address_text／hours_text 一致（由測試把關）
+export const STORE_ADDRESS = '台南市安南區本原街一段97巷168號'
+export const STORE_HOURS = '週一公休；週二至五 13:00–18:00；週六日 11:00–18:00'
+const LINE_URL = 'https://lin.ee/MndRHE2'
+
+const MENU_DESCRIPTION = `月島甜點菜單與價格：千層蛋糕、戚風蛋糕、巴斯克乳酪、提拉米蘇的品項、尺寸與售價。${STORE_ADDRESS}，線上預訂最快三天後到店取貨。`
+
+// 搜尋的人用的是品類名稱；資料庫的分類標題是「時間的切片 / Mille Crepe」這種文案
+const CATEGORY_NAMES = {
+  tiramisu: '提拉米蘇',
+  basque: '巴斯克乳酪',
+  chiffon: '戚風蛋糕',
+  mille_crepe: '千層蛋糕',
+  pudding: '烤布丁',
+  drinks: '飲品',
+}
+
+const MENU_SLOT = '<!--menu-text-->'
+
+const escapeHtml = (value) =>
+  String(value ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c])
 
 const replaceOnce = (html, pattern, replacement) => {
   const count = [...html.matchAll(new RegExp(pattern.source, `${pattern.flags}g`))].length
-  if (count !== 1) throw new Error(`menu.html：預期剛好 1 處符合 ${pattern}，實際 ${count} 處`)
+  if (count !== 1) throw new Error(`/menu：預期剛好 1 處符合 ${pattern}，實際 ${count} 處`)
   return html.replace(pattern, () => replacement)
 }
 
-/** 由首頁 HTML 產生 /menu 的 HTML。找不到要換的標籤就丟錯，讓 build 失敗而不是上線錯的頁。 */
-export function renderMenuHtml(indexHtml) {
+// 有 JavaScript 的瀏覽器先藏起文字版，等 App 掛載時整個換掉；主程式載入失敗就把文字版放回來。
+const HIDE_UNTIL_APP = `<style>.has-js [data-menu-text]{display:none}[data-menu-text]{max-width:760px;margin:0 auto;padding:32px 20px;line-height:1.8}[data-menu-text] h2{margin:32px 0 8px}[data-menu-text] li{margin:0 0 12px}</style>
+  <script>(function(){var root=document.documentElement;root.classList.add('has-js');addEventListener('error',function(event){var target=event.target;if(target&&target.tagName==='SCRIPT'&&target.type==='module')root.classList.remove('has-js')},true)})()</script>
+  `
+
+/** 由首頁 HTML 產生 /menu 的外殼（菜單文字留空位）。找不到要換的標籤就丟錯，讓 build 失敗而不是上線錯的頁。 */
+export function renderMenuShell(indexHtml) {
   const replacements = [
-    [/<title>[^<]*<\/title>/, `<title>${MENU_TITLE}</title>`],
+    // 放在 <title> 前：錯誤監聽要比主程式的 script 標籤早就位
+    [/<title>[^<]*<\/title>/, `${HIDE_UNTIL_APP}<title>${MENU_TITLE}</title>`],
     [/<meta name="title" content="[^"]*"/, `<meta name="title" content="${MENU_TITLE}"`],
+    [/<meta name="description" content="[^"]*"/, `<meta name="description" content="${MENU_DESCRIPTION}"`],
     [/<link rel="canonical" href="[^"]*"/, `<link rel="canonical" href="${MENU_URL}"`],
     [/<meta property="og:url" content="[^"]*"/, `<meta property="og:url" content="${MENU_URL}"`],
     [/<meta property="og:title" content="[^"]*"/, `<meta property="og:title" content="${MENU_TITLE}"`],
+    [/<meta property="og:description" content="[^"]*"/, `<meta property="og:description" content="${MENU_DESCRIPTION}"`],
     [/<meta property="twitter:url" content="[^"]*"/, `<meta property="twitter:url" content="${MENU_URL}"`],
     [/<meta name="twitter:title" content="[^"]*"/, `<meta name="twitter:title" content="${MENU_TITLE}"`],
+    [/<meta name="twitter:description" content="[^"]*"/, `<meta name="twitter:description" content="${MENU_DESCRIPTION}"`],
+    // 首頁的品牌介紹（隱藏區塊）與「需要 JavaScript」提示不屬於菜單頁
+    [/<noscript>[\s\S]*?<\/noscript>/, ''],
+    [/<!-- ===== Moon Moon AI Semantic Layer ===== -->[\s\S]*<!-- ===== End Semantic Layer ===== -->/, ''],
+    [/<div id="root"><\/div>/, `<div id="root">${MENU_SLOT}</div>`],
   ]
   return replacements.reduce((html, [pattern, value]) => replaceOnce(html, pattern, value), indexHtml)
+}
+
+/** /api/menu 的回應轉成文字版菜單；不是正式菜單就回 null，寧可不寫也不寫舊價格。 */
+export function renderMenuText(payload) {
+  if (!payload || payload.success !== true || payload.fallback !== false || !Array.isArray(payload.data)) return null
+  const categories = payload.data.filter((category) => category.items?.length > 0)
+  if (categories.length === 0) return null
+
+  const sections = categories.map((category) => {
+    const isDrinks = category.hidePrice === true || category.id === 'drinks'
+    const items = category.items.map((item) => {
+      // 飲品前台不顯示價格，這裡也不寫
+      const prices = isDrinks ? [] : (item.prices ?? [])
+      const lines = [
+        `<strong>${escapeHtml(item.name)}</strong>${item.seasonal === true ? '（季節限定）' : ''}`,
+        prices.map(({ spec, price }) => `${escapeHtml(spec ?? '標準')} ${escapeHtml(price)}`).join('、'),
+        escapeHtml(item.description),
+      ]
+      return `<li>${lines.filter(Boolean).join('<br>')}</li>`
+    })
+    const name = CATEGORY_NAMES[category.id] ?? category.title
+    return `<section><h2>${escapeHtml(name)}</h2>${isDrinks ? '<p>飲品僅供店內飲用，不開放預訂。</p>' : ''}<ul>${items.join('')}</ul></section>`
+  })
+
+  return `<main data-menu-text>
+<h1>月島甜點菜單與價格</h1>
+<p>月島甜點是台南安南區的甜點店，主要做千層蛋糕、戚風蛋糕、巴斯克乳酪和提拉米蘇。</p>
+<ul>
+<li>地址：${STORE_ADDRESS}</li>
+<li>營業時間：${STORE_HOURS}</li>
+<li>預訂：線上預訂最快三天後到店取貨，公休日與滿單日除外。</li>
+<li>詢問：<a href="${LINE_URL}">LINE 官方帳號</a></li>
+</ul>
+${sections.join('\n')}
+<p><a href="/">回首頁</a></p>
+</main>`
+}
+
+export const fillMenuText = (shell, payload) => shell.replace(MENU_SLOT, () => renderMenuText(payload) ?? '')
+
+export async function fetchMenuPayload(url = MENU_API_URL) {
+  try {
+    const response = await fetch(url, { signal: AbortSignal.timeout(8_000) })
+    return response.ok ? await response.json() : null
+  } catch {
+    return null
+  }
 }
 
 /**
@@ -60,14 +144,4 @@ export function buildFallbackMenu(payload, committedMenu) {
       category.items.every((item) => item.name && (category.hidePrice || (Array.isArray(item.prices) && item.prices.length > 0)))
   )
   return sameCategories && complete ? menu : null
-}
-
-export async function fetchFallbackMenu(committedMenu, url = 'https://map.kiwimu.com/api/menu') {
-  try {
-    const response = await fetch(url, { signal: AbortSignal.timeout(10_000) })
-    if (!response.ok) return null
-    return buildFallbackMenu(await response.json(), committedMenu)
-  } catch {
-    return null
-  }
 }

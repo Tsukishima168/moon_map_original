@@ -1,16 +1,48 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { MENU_TITLE, MENU_URL, buildFallbackMenu, renderMenuHtml } from './static-pages.mjs'
+import {
+  MENU_TITLE,
+  MENU_URL,
+  STORE_ADDRESS,
+  STORE_HOURS,
+  buildFallbackMenu,
+  fillMenuText,
+  renderMenuShell,
+  renderMenuText,
+} from './static-pages.mjs'
 
 const indexHtml = readFileSync(new URL('../index.html', import.meta.url), 'utf8')
 const committed = JSON.parse(readFileSync(new URL('../public/menu.json', import.meta.url), 'utf8'))
 
-// menu.html：標題與標準網址都換成 /menu，其餘不動
-const menuHtml = renderMenuHtml(indexHtml)
-assert.ok(menuHtml.includes(`<title>${MENU_TITLE}</title>`))
-assert.ok(menuHtml.includes(`<link rel="canonical" href="${MENU_URL}"`))
-assert.ok(menuHtml.includes(`<meta property="og:url" content="${MENU_URL}"`))
-assert.throws(() => renderMenuHtml(indexHtml.replace(/<link rel="canonical"[^>]*>/, '')))
+// /menu 外殼：標題與標準網址都換成 /menu，首頁專屬內容拿掉
+const shell = renderMenuShell(indexHtml)
+assert.ok(shell.includes(`<title>${MENU_TITLE}</title>`))
+assert.ok(shell.includes(`<link rel="canonical" href="${MENU_URL}"`))
+assert.ok(shell.includes(`<meta property="og:url" content="${MENU_URL}"`))
+assert.ok(!shell.includes('semantic-title') && !shell.includes('<noscript>'))
+assert.throws(() => renderMenuShell(indexHtml.replace(/<link rel="canonical"[^>]*>/, '')))
+
+// 與前端同一套標題、地址、營業時間
+const read = (path) => readFileSync(new URL(path, import.meta.url), 'utf8')
+assert.ok(read('../index.tsx').includes(`document.title = '${MENU_TITLE}'`))
+assert.ok(read('../src/config/site.ts').includes(`address_text: "${STORE_ADDRESS}"`))
+assert.ok(read('../src/config/site.ts').includes(`hours_text: "${STORE_HOURS}"`))
+
+// 文字版菜單：每個品項與價格都在，季節品有標示，飲品不寫價格，文字有跳脫
+const livePayload = { success: true, fallback: false, data: structuredClone(committed) }
+livePayload.data[0].items.unshift({ name: '<b>測試&品', description: null, prices: [{ spec: '六吋', price: '$1,234' }], seasonal: true })
+livePayload.data.at(-1).items[0].prices = [{ spec: '一般', price: '$98765' }]
+const menuPage = fillMenuText(shell, livePayload)
+for (const category of committed) for (const item of category.items) assert.ok(menuPage.includes(`<strong>${item.name}</strong>`), item.name)
+assert.ok(menuPage.includes('<strong>&lt;b&gt;測試&amp;品</strong>（季節限定）<br>六吋 $1,234'))
+assert.ok(!menuPage.includes('$98765'))
+assert.equal(menuPage.match(/<h1/g).length, 1)
+
+// 不是正式菜單就不寫文字版，但頁面外殼照常
+for (const bad of [null, { success: false }, { ...livePayload, fallback: true }, { ...livePayload, data: [] }]) {
+  assert.equal(renderMenuText(bad), null)
+  assert.ok(fillMenuText(shell, bad).includes('<div id="root"></div>'))
+}
 
 // 備用菜單：排除季節品、帶入新價格、異常回應一律回 null
 const payload = { success: true, fallback: false, data: structuredClone(committed) }
