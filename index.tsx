@@ -1642,13 +1642,8 @@ const App = () => {
     return () => root.classList.remove('map-menu-view');
   }, [onlyMenuView]);
 
-  useEffect(() => {
-    // /menu 專用頁已在另一個 effect 把 title 設為「甜點目錄」；這裡若無條件覆寫，
-    // mount 時兩個 effect 都會跑一次，此 effect 排在後面就會把 /menu 的 title 蓋掉，
-    // 導致 /menu 的分頁標題永遠顯示不出來（LINE / Google 預覽也跟著錯）。
-    if (onlyMenuView) return;
-    document.title = `${CONFIG.STORE_NAME_EN} | Island Landing`;
-  }, [onlyMenuView]);
+  // 首頁標題以 index.html 的 <title> 為準，不在這裡覆寫（曾被蓋成「… | Island Landing」，
+  // Google 讀到的就會是那一個）。/menu 的標題由 scripts/vercel-build.mjs 產生的 menu.html 提供。
 
   const handleStateSelect = (stateKey: string) => {
     // Toggle: if clicking the same state, close it
