@@ -14,6 +14,7 @@
 import { build } from 'esbuild'
 import {
   mkdirSync,
+  readFileSync,
   writeFileSync,
   rmSync,
   readdirSync,
@@ -21,6 +22,7 @@ import {
 } from 'node:fs'
 import { join } from 'node:path'
 import { execSync } from 'node:child_process'
+import { fetchFallbackMenu, renderMenuHtml } from './static-pages.mjs'
 
 // ── 1. Vite 前端 build ──────────────────────────────────────────────────────
 console.log('▶ Building frontend (vite)...')
@@ -35,6 +37,20 @@ mkdirSync(`${OUT}/functions`, { recursive: true })
 // ── 3. 複製靜態檔案 ──────────────────────────────────────────────────────────
 cpSync('dist', `${OUT}/static`, { recursive: true })
 console.log('✓ Static assets copied')
+
+// /menu 專用 HTML（標題與標準網址直接寫對）
+writeFileSync(`${OUT}/static/menu.html`, renderMenuHtml(readFileSync(`${OUT}/static/index.html`, 'utf8')))
+console.log('✓ menu.html generated')
+
+// 備用菜單：抓得到正式菜單就更新，抓不到就沿用 repo 內的 public/menu.json，不讓 build 失敗
+const committedMenu = JSON.parse(readFileSync('public/menu.json', 'utf8'))
+const liveMenu = await fetchFallbackMenu(committedMenu)
+if (liveMenu) {
+  writeFileSync(`${OUT}/static/menu.json`, JSON.stringify(liveMenu, null, 4))
+  console.log('✓ menu.json refreshed from live menu')
+} else {
+  console.warn('⚠ 讀不到正式菜單，menu.json 沿用 repo 內的版本')
+}
 
 // ── 4. 掃描 API entry points（遞迴，排除 _ 前綴檔案與目錄）──────────────────
 function scanApiEntries(dir, prefix = '') {
@@ -120,6 +136,8 @@ writeFileSync(
         // 不能回 index.html（HTML 被當成 JS／圖片，還可能被快取）。
         // /assets/ 底下沒有任何前端路由（SPA 路徑只有 / 與 /menu）。
         { handle: 'filesystem' },
+        // /menu 有自己的 HTML，要排在 SPA fallback 之前
+        { src: '^/menu/?$', dest: '/menu.html' },
         { src: '^/(?!assets/).*$', dest: '/index.html' },
       ],
     },

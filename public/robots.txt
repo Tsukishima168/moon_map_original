@@ -1,14 +1,26 @@
 # Kiwimu Map (Moon Map) - robots.txt
 # Public discovery policy:
 # - Allow search crawlers and OAI-SearchBot to read the public brand map + menu.
+# - Allow /api/menu (public menu data) so crawlers render the live menu, not the menu.json fallback.
+# - Tracking params (?from=, utm_*) stay crawlable: canonical points to the clean URL. Only sensitive params are blocked.
 # - Disallow GPTBot for model-training crawl while still allowing ChatGPT Search.
 
 User-agent: OAI-SearchBot
 Allow: /
 Allow: /menu
 Allow: /llms.txt
+Allow: /api/menu$
+Allow: /api/menu?
 Disallow: /api/
-Disallow: /*?*
+Disallow: /*?*token=
+Disallow: /*?*access_token=
+Disallow: /*?*refresh_token=
+Disallow: /*?*id_token=
+Disallow: /*?*code=
+Disallow: /*?*state=
+Disallow: /*?*order_id=
+Disallow: /*?*transaction_id=
+Disallow: /*?*email=
 
 User-agent: GPTBot
 Disallow: /
@@ -17,15 +29,35 @@ User-agent: ChatGPT-User
 Allow: /
 Allow: /menu
 Allow: /llms.txt
+Allow: /api/menu$
+Allow: /api/menu?
 Disallow: /api/
-Disallow: /*?*
+Disallow: /*?*token=
+Disallow: /*?*access_token=
+Disallow: /*?*refresh_token=
+Disallow: /*?*id_token=
+Disallow: /*?*code=
+Disallow: /*?*state=
+Disallow: /*?*order_id=
+Disallow: /*?*transaction_id=
+Disallow: /*?*email=
 
 User-agent: *
 Allow: /
 Allow: /menu
 Allow: /llms.txt
+Allow: /api/menu$
+Allow: /api/menu?
 Disallow: /api/
-Disallow: /*?*
+Disallow: /*?*token=
+Disallow: /*?*access_token=
+Disallow: /*?*refresh_token=
+Disallow: /*?*id_token=
+Disallow: /*?*code=
+Disallow: /*?*state=
+Disallow: /*?*order_id=
+Disallow: /*?*transaction_id=
+Disallow: /*?*email=
 
 # Sitemap
 Sitemap: https://map.kiwimu.com/sitemap.xml
