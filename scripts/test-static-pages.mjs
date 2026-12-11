@@ -27,20 +27,30 @@ const read = (path) => readFileSync(new URL(path, import.meta.url), 'utf8')
 assert.ok(read('../index.tsx').includes(`document.title = '${MENU_TITLE}'`))
 assert.ok(read('../src/config/site.ts').includes(`address_text: "${STORE_ADDRESS}"`))
 assert.ok(read('../src/config/site.ts').includes(`hours_text: "${STORE_HOURS}"`))
+// 文字寫「最快三天後」，要跟日曆實際開放的天數一致
+assert.ok(read('../index.tsx').includes('today.setDate(today.getDate() + 3)') && shell.includes('最快三天後'))
+assert.ok(read('../src/components/MenuPageHeader.tsx').includes('最快三天後'))
 
 // 文字版菜單：每個品項與價格都在，季節品有標示，飲品不寫價格，文字有跳脫
 const livePayload = { success: true, fallback: false, data: structuredClone(committed) }
-livePayload.data[0].items.unshift({ name: '<b>測試&品', description: null, prices: [{ spec: '六吋', price: '$1,234' }], seasonal: true })
+livePayload.data[0].items.unshift({ name: '<b>測試&品', description: '<i>說明</i>', prices: [{ spec: '六吋', price: '$1,234' }], seasonal: true })
 livePayload.data.at(-1).items[0].prices = [{ spec: '一般', price: '$98765' }]
 const menuPage = fillMenuText(shell, livePayload)
-for (const category of committed) for (const item of category.items) assert.ok(menuPage.includes(`<strong>${item.name}</strong>`), item.name)
-assert.ok(menuPage.includes('<strong>&lt;b&gt;測試&amp;品</strong>（季節限定）<br>六吋 $1,234'))
+for (const category of committed) {
+  for (const item of category.items) {
+    const prices = category.hidePrice ? '' : item.prices.map(({ spec, price }) => `${spec} ${price}`).join('、')
+    const expected = `<strong>${item.name}</strong>${prices ? `<br>${prices}` : ''}`
+    assert.ok(menuPage.includes(expected), expected)
+  }
+}
+assert.ok(menuPage.includes('<strong>&lt;b&gt;測試&amp;品</strong>（季節限定）<br>六吋 $1,234<br>&lt;i&gt;說明&lt;/i&gt;'))
 assert.ok(!menuPage.includes('$98765'))
 assert.equal(menuPage.match(/<h1/g).length, 1)
 
 // 不是正式菜單就不寫文字版，但頁面外殼照常
-for (const bad of [null, { success: false }, { ...livePayload, fallback: true }, { ...livePayload, data: [] }]) {
+for (const bad of [null, { success: false }, { ...livePayload, fallback: true }, { ...livePayload, data: [] }, { ...livePayload, data: [null] }]) {
   assert.equal(renderMenuText(bad), null)
+  assert.equal(buildFallbackMenu(bad, committed), null)
   assert.ok(fillMenuText(shell, bad).includes('<div id="root"></div>'))
 }
 

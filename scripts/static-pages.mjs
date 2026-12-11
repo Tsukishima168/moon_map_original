@@ -23,7 +23,7 @@ const CATEGORY_NAMES = {
   basque: '巴斯克乳酪',
   chiffon: '戚風蛋糕',
   mille_crepe: '千層蛋糕',
-  pudding: '烤布丁',
+  pudding: '單點甜點',
   drinks: '飲品',
 }
 
@@ -38,9 +38,9 @@ const replaceOnce = (html, pattern, replacement) => {
   return html.replace(pattern, () => replacement)
 }
 
-// 有 JavaScript 的瀏覽器先藏起文字版，等 App 掛載時整個換掉；主程式載入失敗就把文字版放回來。
+// 有 JavaScript 的瀏覽器先藏起文字版，等 App 掛載時整個換掉；主程式下載或執行失敗就把文字版放回來。
 const HIDE_UNTIL_APP = `<style>.has-js [data-menu-text]{display:none}[data-menu-text]{max-width:760px;margin:0 auto;padding:32px 20px;line-height:1.8}[data-menu-text] h2{margin:32px 0 8px}[data-menu-text] li{margin:0 0 12px}</style>
-  <script>(function(){var root=document.documentElement;root.classList.add('has-js');addEventListener('error',function(event){var target=event.target;if(target&&target.tagName==='SCRIPT'&&target.type==='module')root.classList.remove('has-js')},true)})()</script>
+  <script>(function(){var root=document.documentElement;root.classList.add('has-js');addEventListener('error',function(event){var target=event.target;if((target&&target.tagName==='SCRIPT'&&target.type==='module')||String(event.filename||'').indexOf(location.origin+'/assets/')===0)root.classList.remove('has-js')},true)})()</script>
   `
 
 /** 由首頁 HTML 產生 /menu 的外殼（菜單文字留空位）。找不到要換的標籤就丟錯，讓 build 失敗而不是上線錯的頁。 */
@@ -65,11 +65,26 @@ export function renderMenuShell(indexHtml) {
   return replacements.reduce((html, [pattern, value]) => replaceOnce(html, pattern, value), indexHtml)
 }
 
+/** 是不是可信的正式菜單：非備援，且每個分類、品項、價格的形狀都對。 */
+export function isLiveMenu(payload) {
+  return (
+    payload?.success === true &&
+    payload.fallback === false &&
+    Array.isArray(payload.data) &&
+    payload.data.some((category) => category?.items?.length > 0) &&
+    payload.data.every(
+      (category) =>
+        category?.id &&
+        Array.isArray(category.items) &&
+        category.items.every((item) => item?.name && (item.prices == null || (Array.isArray(item.prices) && item.prices.every(Boolean))))
+    )
+  )
+}
+
 /** /api/menu 的回應轉成文字版菜單；不是正式菜單就回 null，寧可不寫也不寫舊價格。 */
 export function renderMenuText(payload) {
-  if (!payload || payload.success !== true || payload.fallback !== false || !Array.isArray(payload.data)) return null
-  const categories = payload.data.filter((category) => category.items?.length > 0)
-  if (categories.length === 0) return null
+  if (!isLiveMenu(payload)) return null
+  const categories = payload.data.filter((category) => category.items.length > 0)
 
   const sections = categories.map((category) => {
     const isDrinks = category.hidePrice === true || category.id === 'drinks'
@@ -117,7 +132,7 @@ export async function fetchMenuPayload(url = MENU_API_URL) {
  * 季節品不寫進備用檔：下架日期由資料庫控制，備用檔過了季也不會自己更新。
  */
 export function buildFallbackMenu(payload, committedMenu) {
-  if (!payload || payload.success !== true || payload.fallback !== false || !Array.isArray(payload.data)) return null
+  if (!isLiveMenu(payload)) return null
 
   const menu = payload.data.map((category) => ({
     id: category.id,
