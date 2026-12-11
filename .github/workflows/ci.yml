@@ -28,4 +28,7 @@ jobs:
         run: npm test
 
       - name: Build
-        run: npm run build
+        run: npm run vercel-build
+
+      - name: Check /menu output
+        run: node scripts/check-vercel-output.mjs

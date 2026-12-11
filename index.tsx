@@ -996,11 +996,11 @@ const App = () => {
     }
   }, []);
 
-  // /menu 專用：分頁標題讓 LINE、Google 連結預覽顯示「甜點目錄」
+  // /menu 專用：分頁標題與 scripts/static-pages.mjs 的 MENU_TITLE 一致（測試把關）
   useEffect(() => {
     if (typeof window !== 'undefined' && /^\/menu\/?$/i.test(window.location.pathname)) {
       const prev = document.title;
-      document.title = '月島甜點 | 甜點目錄';
+      document.title = '台南安南區甜點菜單｜千層、戚風、巴斯克、提拉米蘇｜月島甜點';
 
       // menu_view 已移至 index.html 的 GA 初始化區塊送出（避免雙計）
 
@@ -1643,7 +1643,7 @@ const App = () => {
   }, [onlyMenuView]);
 
   // 首頁標題以 index.html 的 <title> 為準，不在這裡覆寫（曾被蓋成「… | Island Landing」，
-  // Google 讀到的就會是那一個）。/menu 的標題由 scripts/vercel-build.mjs 產生的 menu.html 提供。
+  // Google 讀到的就會是那一個）。/menu 的標題由 scripts/menu-page.mjs 產生的 HTML 提供。
 
   const handleStateSelect = (stateKey: string) => {
     // Toggle: if clicking the same state, close it

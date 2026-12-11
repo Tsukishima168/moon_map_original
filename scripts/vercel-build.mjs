@@ -22,7 +22,7 @@ import {
 } from 'node:fs'
 import { join } from 'node:path'
 import { execSync } from 'node:child_process'
-import { fetchFallbackMenu, renderMenuHtml } from './static-pages.mjs'
+import { buildFallbackMenu, fetchMenuPayload, fillMenuText, renderMenuShell } from './static-pages.mjs'
 
 // ── 1. Vite 前端 build ──────────────────────────────────────────────────────
 console.log('▶ Building frontend (vite)...')
@@ -38,19 +38,40 @@ mkdirSync(`${OUT}/functions`, { recursive: true })
 cpSync('dist', `${OUT}/static`, { recursive: true })
 console.log('✓ Static assets copied')
 
-// /menu 專用 HTML（標題與標準網址直接寫對）
-writeFileSync(`${OUT}/static/menu.html`, renderMenuHtml(readFileSync(`${OUT}/static/index.html`, 'utf8')))
-console.log('✓ menu.html generated')
+const menuPayload = await fetchMenuPayload()
 
 // 備用菜單：抓得到正式菜單就更新，抓不到就沿用 repo 內的 public/menu.json，不讓 build 失敗
 const committedMenu = JSON.parse(readFileSync('public/menu.json', 'utf8'))
-const liveMenu = await fetchFallbackMenu(committedMenu)
+const liveMenu = buildFallbackMenu(menuPayload, committedMenu)
 if (liveMenu) {
   writeFileSync(`${OUT}/static/menu.json`, JSON.stringify(liveMenu, null, 4))
   console.log('✓ menu.json refreshed from live menu')
 } else {
   console.warn('⚠ 讀不到正式菜單，menu.json 沿用 repo 內的版本')
 }
+
+// /menu：Prerender Function（ISR）。每小時依正式菜單重產，第一次產好之前先送建置時的版本（fallback）。
+const menuShell = renderMenuShell(readFileSync(`${OUT}/static/index.html`, 'utf8'))
+await build({
+  entryPoints: ['scripts/menu-page.mjs'],
+  bundle: true,
+  platform: 'node',
+  target: 'node24',
+  format: 'cjs',
+  define: { __MENU_SHELL__: JSON.stringify(menuShell) },
+  outfile: `${OUT}/functions/menu.func/index.cjs`,
+})
+writeFileSync(
+  `${OUT}/functions/menu.func/.vc-config.json`,
+  JSON.stringify({ runtime: 'nodejs24.x', handler: 'index.cjs', launcherType: 'Nodejs', shouldAddHelpers: true })
+)
+// allowQuery 空陣列：?from=、?mbti= 等參數共用同一份快取（參數由瀏覽器端的 App 讀網址處理）
+writeFileSync(
+  `${OUT}/functions/menu.prerender-config.json`,
+  JSON.stringify({ expiration: 3600, fallback: 'menu.prerender-fallback.html', allowQuery: [] })
+)
+writeFileSync(`${OUT}/functions/menu.prerender-fallback.html`, fillMenuText(menuShell, menuPayload))
+console.log('✓ /menu prerender function generated')
 
 // ── 4. 掃描 API entry points（遞迴，排除 _ 前綴檔案與目錄）──────────────────
 function scanApiEntries(dir, prefix = '') {
@@ -136,8 +157,8 @@ writeFileSync(
         // 不能回 index.html（HTML 被當成 JS／圖片，還可能被快取）。
         // /assets/ 底下沒有任何前端路由（SPA 路徑只有 / 與 /menu）。
         { handle: 'filesystem' },
-        // /menu 有自己的 HTML，要排在 SPA fallback 之前
-        { src: '^/menu/?$', dest: '/menu.html' },
+        // /menu 有自己的 HTML（上面的 Prerender Function），要排在 SPA fallback 之前
+        { src: '^/menu/?$', dest: '/menu' },
         { src: '^/(?!assets/).*$', dest: '/index.html' },
       ],
     },
