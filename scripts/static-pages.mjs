@@ -57,10 +57,8 @@ export function renderMenuShell(indexHtml) {
     [/<meta property="twitter:url" content="[^"]*"/, `<meta property="twitter:url" content="${MENU_URL}"`],
     [/<meta name="twitter:title" content="[^"]*"/, `<meta name="twitter:title" content="${MENU_TITLE}"`],
     [/<meta name="twitter:description" content="[^"]*"/, `<meta name="twitter:description" content="${MENU_DESCRIPTION}"`],
-    // 首頁的品牌介紹（隱藏區塊）與「需要 JavaScript」提示不屬於菜單頁
-    [/<noscript>[\s\S]*?<\/noscript>/, ''],
-    [/<!-- ===== Moon Moon AI Semantic Layer ===== -->[\s\S]*<!-- ===== End Semantic Layer ===== -->/, ''],
-    [/<div id="root"><\/div>/, `<div id="root">${MENU_SLOT}</div>`],
+    // 只替換首頁導覽，保留 head 內字型的 noscript 備援。
+    [/<div id="root">\s*<main\b[^>]*>[\s\S]*?<\/main>\s*<\/div>/, `<div id="root">${MENU_SLOT}</div>`],
   ]
   return replacements.reduce((html, [pattern, value]) => replaceOnce(html, pattern, value), indexHtml)
 }
@@ -109,6 +107,7 @@ export function renderMenuText(payload) {
 <li>地址：${STORE_ADDRESS}</li>
 <li>營業時間：${STORE_HOURS}</li>
 <li>預訂：線上預訂最快三天後到店取貨，公休日與滿單日除外。</li>
+<li><a href="https://shop.kiwimu.com/">線上預訂</a> · <a href="https://shop.kiwimu.com/shipping">取貨與配送</a></li>
 <li>詢問：<a href="${LINE_URL}">LINE 官方帳號</a></li>
 </ul>
 ${sections.join('\n')}
@@ -116,7 +115,32 @@ ${sections.join('\n')}
 </main>`
 }
 
-export const fillMenuText = (shell, payload) => shell.replace(MENU_SLOT, () => renderMenuText(payload) ?? '')
+export function fillMenuText(shell, payload) {
+  const body = renderMenuText(payload)
+  if (!body) return shell.replace(MENU_SLOT, '')
+  // 與可見菜單採用同一次回應。價格含尺寸、組合與說明，保留原文，避免誤報單價。
+  const menu = {
+    '@context': 'https://schema.org',
+    '@type': 'Menu',
+    '@id': MENU_URL,
+    url: MENU_URL,
+    name: '月島甜點菜單與價格',
+    inLanguage: 'zh-TW',
+    provider: { '@id': 'https://map.kiwimu.com/#moonmoon' },
+    hasMenuSection: payload.data.filter(category => category.items.length).map(category => ({
+      '@type': 'MenuSection',
+      name: CATEGORY_NAMES[category.id] ?? category.title,
+      hasMenuItem: category.items.map(item => ({
+        '@type': 'MenuItem',
+        name: item.name,
+        description: item.description || undefined,
+      })),
+    })),
+  }
+  const json = JSON.stringify(menu).replace(/</g, '\\u003c')
+  return shell.replace('</head>', () => `<script type="application/ld+json" id="menu-schema">${json}</script>\n</head>`)
+    .replace(MENU_SLOT, () => body)
+}
 
 export async function fetchMenuPayload(url = MENU_API_URL) {
   try {
