@@ -32,7 +32,7 @@ export const CONFIG = {
     kiwimu_ig_url: "https://www.instagram.com/moon_moon_dessert/",
     instagram_moonmoon_url: "https://www.instagram.com/moon_moon_dessert/",
     address_text: "台南市安南區本原街一段97巷168號",
-    hours_text: "週一公休；週二至五 13:00–18:00；週六日 11:00–18:00",
+    hours_text: "週一公休；週二至五 13:00–18:00；週六 11:00–19:00；週日 11:00–18:00",
     liff_id: "2008848603-ANGQX0GN",
     line_pay_qr_code: "https://res.cloudinary.com/dvizdsv4m/image/upload/v1769531708/IMG_1967_k0ila8.png",
   }
