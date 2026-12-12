@@ -19,7 +19,9 @@ const shell = renderMenuShell(indexHtml)
 assert.ok(shell.includes(`<title>${MENU_TITLE}</title>`))
 assert.ok(shell.includes(`<link rel="canonical" href="${MENU_URL}"`))
 assert.ok(shell.includes(`<meta property="og:url" content="${MENU_URL}"`))
-assert.ok(!shell.includes('semantic-title') && !shell.includes('<noscript>'))
+assert.ok(!shell.includes('門市在哪裡？') && shell.includes('<noscript><link'))
+assert.ok(indexHtml.includes(STORE_HOURS) && indexHtml.includes(STORE_ADDRESS))
+assert.ok(indexHtml.includes('href="/menu"'))
 assert.throws(() => renderMenuShell(indexHtml.replace(/<link rel="canonical"[^>]*>/, '')))
 
 // 與前端同一套標題、地址、營業時間
@@ -46,11 +48,18 @@ for (const category of committed) {
 assert.ok(menuPage.includes('<strong>&lt;b&gt;測試&amp;品</strong>（季節限定）<br>六吋 $1,234<br>&lt;i&gt;說明&lt;/i&gt;'))
 assert.ok(!menuPage.includes('$98765'))
 assert.equal(menuPage.match(/<h1/g).length, 1)
+const json = menuPage.match(/id="menu-schema">([^<]*)<\/script>/)[1]
+const menuSchema = JSON.parse(json)
+assert.equal(menuSchema['@id'], MENU_URL)
+assert.equal(menuSchema.hasMenuSection[0].hasMenuItem[0].name, '<b>測試&品')
+assert.equal(menuSchema.hasMenuSection.flatMap(section => section.hasMenuItem).length,
+  livePayload.data.flatMap(category => category.items).length)
 
 // 不是正式菜單就不寫文字版，但頁面外殼照常
 for (const bad of [null, { success: false }, { ...livePayload, fallback: true }, { ...livePayload, data: [] }, { ...livePayload, data: [null] }]) {
   assert.equal(renderMenuText(bad), null)
   assert.equal(buildFallbackMenu(bad, committed), null)
+  assert.ok(!fillMenuText(shell, bad).includes('menu-schema'))
   assert.ok(fillMenuText(shell, bad).includes('<div id="root"></div>'))
 }
 

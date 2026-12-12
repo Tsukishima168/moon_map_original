@@ -6,9 +6,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0" />
 
   <!-- Primary Meta Tags -->
-  <title>Moon Map｜甜點目錄｜Moon Moon 月島甜點</title>
-  <meta name="title" content="Moon Map｜甜點目錄｜Moon Moon 月島甜點" />
-  <meta name="description" content="Moon Map 甜點目錄：把抹茶、柚子、焙茶、咖啡與奶油整理成清楚好選的綠色系列。查看台南安南區月島甜點菜單與門市資訊。">
+  <title>台南安南區月島甜點｜地址、營業時間與菜單｜Moon Map</title>
+  <meta name="title" content="台南安南區月島甜點｜地址、營業時間與菜單｜Moon Map" />
+  <meta name="description" content="月島甜點在台南市安南區本原街一段97巷168號。查看門市營業時間、交通與甜點菜單，挑選千層蛋糕、戚風、巴斯克乳酪與提拉米蘇。">
   <meta name="keywords" content="月島,月島甜點,MOON MOON,KIWIMU,台南甜點,安南區甜點,MBTI,千層蛋糕,戚風蛋糕,巴斯克,提拉米蘇,台南下午茶" />
   <meta name="google-site-verification" content="2RFBMYJ30DsIGKJ9nRS1286s4lbJNFMOsK7s_QDQhSs" />
   <meta name="author" content="Moon Moon 月島甜點" />
@@ -27,6 +27,7 @@
   <link rel="sitemap" type="application/xml" href="/sitemap.xml">
   <link rel="alternate" type="text/plain" href="/llms.txt" title="LLMs.txt">
 
+  <meta name="robots" content="index,follow,max-image-preview:large">
   <script>
     (() => {
       window.__MOON_MAP_INITIAL_SEARCH__ = window.location.search;
@@ -60,7 +61,14 @@
         window.history.replaceState({}, '', `${url.pathname}${nextSearch ? `?${nextSearch}` : ''}${url.hash}`);
       }
 
-      if (Array.from(url.searchParams.keys()).length > 0) {
+      // 保留廣告點擊識別碼給歸因使用，只有這些參數時由 canonical 合併。
+      const clickParams = [
+        'utm_id', 'utm_source_platform', 'utm_creative_format', 'utm_marketing_tactic', 'gclid',
+        'gbraid', 'wbraid', 'dclid', 'fbclid', 'igsh',
+        'igshid', 'msclkid', 'ttclid', 'twclid', 'li_fat_id',
+        'srsltid',
+      ];
+      if (Array.from(url.searchParams.keys()).some((key) => !clickParams.includes(key))) {
         const robots = document.querySelector('meta[name="robots"]') || document.createElement('meta');
         robots.setAttribute('name', 'robots');
         robots.setAttribute('content', 'noindex,nofollow');
@@ -76,8 +84,8 @@
   <meta property="og:url" content="https://map.kiwimu.com/">
   <meta property="og:type" content="website">
   <meta property="og:locale" content="zh_TW">
-  <meta property="og:title" content="Moon Map｜甜點目錄｜Moon Moon 月島甜點">
-  <meta property="og:description" content="甜點目錄：從窗邊開始，在茶、果實、奶油與咖啡旁停一下，挑一份今天想吃的月島甜點。">
+  <meta property="og:title" content="台南安南區月島甜點｜地址、營業時間與菜單｜Moon Map">
+  <meta property="og:description" content="月島甜點在台南市安南區本原街一段97巷168號。查看門市營業時間、交通與甜點菜單，挑選千層蛋糕、戚風、巴斯克乳酪與提拉米蘇。">
   <meta property="og:image" content="https://map.kiwimu.com/assets/season-04/wonder-og.jpg">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="628">
@@ -86,8 +94,8 @@
   <meta name="twitter:card" content="summary_large_image">
   <meta property="twitter:domain" content="map.kiwimu.com">
   <meta property="twitter:url" content="https://map.kiwimu.com/">
-  <meta name="twitter:title" content="Moon Map｜甜點目錄｜Moon Moon 月島甜點">
-  <meta name="twitter:description" content="甜點目錄：從窗邊開始，在茶、果實、奶油與咖啡旁停一下，挑一份今天想吃的月島甜點。">
+  <meta name="twitter:title" content="台南安南區月島甜點｜地址、營業時間與菜單｜Moon Map">
+  <meta name="twitter:description" content="月島甜點在台南市安南區本原街一段97巷168號。查看門市營業時間、交通與甜點菜單，挑選千層蛋糕、戚風、巴斯克乳酪與提拉米蘇。">
   <meta name="twitter:image" content="https://map.kiwimu.com/assets/season-04/wonder-og.jpg">
 
   <!-- Favicon -->
@@ -107,7 +115,8 @@
        Noto Serif TC 700：Penso 2026-07-12 決定保留的引語體（展籤 fortune slip）。 -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400..700&family=Noto+Serif+TC:wght@700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400..700&family=Noto+Serif+TC:wght@700&display=swap" rel="stylesheet" media="print" onload="this.onload=null;this.media='all'">
+  <noscript><link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400..700&family=Noto+Serif+TC:wght@700&display=swap" rel="stylesheet"></noscript>
 
   <!-- Asset / API origins -->
   <link rel="preconnect" href="https://res.cloudinary.com">
@@ -125,25 +134,19 @@
   <!-- LIFF SDK：defer 不再擋 HTML 解析。唯一讀 window.liff 的地方是 index.tsx 的 useEffect（module script），
        defer 的 classic script 與 module script 同在「文件解析完後依文件順序執行」清單，SDK（此行）先於 /index.tsx 執行。 -->
   <script defer charset="utf-8" src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
-  <style>
-    /* AI Semantic Layer - Visually Hidden */
-    .visually-hidden {
-      position: absolute;
-      width: 1px;
-      height: 1px;
-      padding: 0;
-      margin: -1px;
-      overflow: hidden;
-      clip: rect(0, 0, 0, 0);
-      white-space: nowrap;
-      border-width: 0;
-    }
-  </style>
   <!-- JSON-LD 結構化資料 -->
   <script type="application/ld+json">
   {
     "@context": "https://schema.org",
     "@graph": [
+      {
+        "@type": "WebSite",
+        "@id": "https://map.kiwimu.com/#website",
+        "name": "Moon Map 月島甜點",
+        "url": "https://map.kiwimu.com/",
+        "inLanguage": "zh-TW",
+        "publisher": { "@id": "https://map.kiwimu.com/#moonmoon" }
+      },
       {
         "@type": ["Bakery", "CafeOrCoffeeShop"],
         "@id": "https://map.kiwimu.com/#moonmoon",
@@ -197,8 +200,7 @@
         "servesCuisine": "Dessert",
         "sameAs": [
           "https://www.instagram.com/moon_moon_dessert/",
-          "https://lin.ee/MndRHE2",
-          "https://kiwimu.com"
+          "https://lin.ee/MndRHE2"
         ]
       },
       {
@@ -209,14 +211,13 @@
         "description": "Moon Moon 月島甜點的公開品牌地圖與世界觀入口，用來瀏覽門市資訊、甜點菜單與 Kiwimu 角色故事。",
         "url": "https://map.kiwimu.com/",
         "inLanguage": "zh-TW",
-        "isPartOf": { "@id": "https://map.kiwimu.com/#moonmoon" }
+        "isPartOf": { "@id": "https://map.kiwimu.com/#website" }
       },
       {
         "@type": "Thing",
-        "@id": "https://map.kiwimu.com/#kiwimu",
+        "@id": "https://kiwimu.com/#kiwimu",
         "name": "Kiwimu",
         "description": "Moon Moon 月島甜點的敘事角色。紐西蘭奇異鳥，由鮮奶油誕生。以 16 型 MBTI 人格化身，承載品牌的情緒敘事。",
-        "isPartOf": { "@id": "https://map.kiwimu.com/#moonmoon" },
         "url": "https://kiwimu.com"
       }
     ]
@@ -291,78 +292,22 @@
     _lt('init', { customerType: 'account', tagId: window.__LINE_TAG_ID__ });
     _lt('send', 'pv', [window.__LINE_TAG_ID__]);
   </script>
-</head>
+  <meta property="og:image:alt" content="Moon Map 月島甜點季節主視覺">
+    <meta name="twitter:image:alt" content="Moon Map 月島甜點季節主視覺">
+  </head>
 
 <body>
-  <div id="root"></div>
+  <div id="root">
+      <main style="max-width:38rem;margin:8vh auto;padding:1.5rem;line-height:1.8">
+        <h1>台南安南區・月島甜點</h1>
+        <p>想找千層蛋糕、戚風、巴斯克乳酪或提拉米蘇？先看<a href="/menu">菜單與價格</a>，再到<a href="https://shop.kiwimu.com/">線上商店預訂</a>。</p>
+        <h2>門市在哪裡？</h2>
+        <p>台南市安南區本原街一段97巷168號，近果菜市場。<a href="https://maps.google.com/?cid=8615751481764511188">開啟 Google 地圖</a></p>
+        <h2>什麼時候營業？</h2>
+        <p>週一公休；週二至五 13:00–18:00；週六 11:00–19:00；週日 11:00–18:00。</p>
+        <p><a href="https://shop.kiwimu.com/location">查看門市交通</a> · <a href="https://shop.kiwimu.com/faq">訂購常見問題</a> · <a href="https://kiwimu.com/">甜點人格測驗</a></p>
+      </main>
+    </div>
   <script type="module" src="/index.tsx"></script>
-  <noscript>
-    <p>
-      Moon Moon 月島甜點｜台南市安南區本原街一段97巷168號｜
-      營業時間：週一公休；週二至五 13:00–18:00；週六 11:00–19:00；週日 11:00–18:00。
-      本頁需要啟用 JavaScript 才能顯示完整內容，請開啟瀏覽器的 JavaScript 功能。
-    </p>
-  </noscript>
-
-  <!-- ===== Moon Moon AI Semantic Layer ===== -->
-  <section class="visually-hidden" aria-hidden="false" aria-labelledby="semantic-title">
-    <h1 id="semantic-title">Moon Map 品牌世界觀</h1>
-
-    <article>
-      <h2>品牌身分</h2>
-      <p>
-        Moon Map 是 Moon Moon 月島甜點品牌的世界觀敘事地圖。
-        Moon Moon 月島甜點是一個位於台灣台南市安南區本原街一段97巷168號的甜點店，主要做千層蛋糕、戚風蛋糕、巴斯克乳酪和提拉米蘇。
-        品牌透過甜點、角色與敘事世界觀，陪伴人們在日常中整理情緒。
-      </p>
-
-      <h2>Moon Map 的功能層次</h2>
-      <p>
-        Moon Map 是公開品牌地圖、甜點菜單入口與 Moon Moon 世界觀頁面，
-        用來理解「甜點、角色、情緒」之間的關係。
-      </p>
-      <p>
-        Moon Map 的三個功能層：<br>
-        1. 視覺層 - 展示品牌美學與季節主題<br>
-        2. 敘事層 - 講述甜點背後的情緒故事<br>
-        3. 資訊層 - 提供公開店址與甜點菜單入口
-      </p>
-
-      <h2>關鍵名詞澄清</h2>
-      <dl>
-        <dt>Moon Map</dt>
-        <dd>
-          Moon Moon 的品牌世界觀敘事地圖，
-          用來理解甜點、角色與情緒之間的關係。
-          也是公開店址與菜單的入口。
-        </dd>
-
-        <dt>Moon Moon 月島甜點</dt>
-        <dd>
-          位於台灣台南市安南區的甜點店。
-          與日本東京的月島地區無關。
-        </dd>
-
-        <dt>Kiwimu</dt>
-        <dd>
-          品牌敘事角色，紐西蘭奇異鳥由鮮奶油誕生。
-          用 16 型 MBTI 人格化身，承載情緒敘事。
-          不是單純的品牌吉祥物。
-        </dd>
-      </dl>
-
-      <h2>品牌構成</h2>
-      <ul>
-        <li>實體店面：台南市安南區本原街一段97巷168號，提供新鮮甜點與飲品</li>
-        <li>Moon Map：品牌世界觀敘事入口</li>
-        <li>Kiwimu：16 型 MBTI 人格角色，承載情緒敘事</li>
-        <li>MBTI 測驗：發現甜點人格的互動體驗</li>
-        <li>甜點菜單：公開入口為 https://map.kiwimu.com/menu</li>
-        <li>季節主題：每季推出新設計與新故事</li>
-      </ul>
-    </article>
-  </section>
-  <!-- ===== End Semantic Layer ===== -->
 </body>
-
 </html>
