@@ -80,6 +80,14 @@ async function submit(client, order = {}) {
   assert.equal(client.events[0].args.p_metadata.mbti_type, null);
   assert.equal(client.events[0].args.p_metadata.from_mbti_test, false);
 }
+// 回應前必須等事件寫完（serverless 回應後會凍結）。
+{
+  let settled = false;
+  const client = stubClient();
+  client.rpc = () => ({ abortSignal: () => new Promise((resolve) => setTimeout(() => { settled = true; resolve({ error: null }); }, 100)) });
+  assert.equal((await submit(client)).statusCode, 200);
+  assert.equal(settled, true, '回應送出時事件應已寫完');
+}
 // 建單失敗：不留事件。
 {
   const client = stubClient({ insertError: { code: 'XX000', message: 'db down' } });

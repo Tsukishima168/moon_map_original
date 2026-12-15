@@ -866,7 +866,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       return res.status(500).json({ error: orderError.message })
     }
 
-    // 下單足跡與 Discord 通知同時進行，不拉長建單回應；兩者都不會 throw。
+    // 下單足跡與 Discord 通知同時進行，回應只等較慢的一個（足跡最多約 3 秒）；兩者都不會 throw。
     const orderPlaced = recordOrderPlaced(adminClient, {
       orderId: createdOrder.order_id,
       totalPrice: pricing.total,
@@ -900,6 +900,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         discord: discord.status,
       })
     }
+    // 回應前一定要等它結束：serverless 回應後未完成的請求可能被砍掉。
     await orderPlaced
 
     return res.status(200).json({
