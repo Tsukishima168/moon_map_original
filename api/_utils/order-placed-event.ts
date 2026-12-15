@@ -1,8 +1,7 @@
 /**
  * 建單成功後寫一筆 user_events.order_placed（伺服器端、service role）。
  *
- * - p_user_id 一律 null：建單請求裡的 user_id 由前端自報、沒有驗證登入，不能拿來替別人寫足跡。
- *   要對回訂單或會員，用 metadata.order_id 去查 orders。
+ * - 會員身分只採伺服器確認的 Passport 使用者，訪客留空。
  * - metadata 不放姓名、電話、Email、地址、備註。欄位與 shop 的 order_placed 相同。
  * - 逾時 3 秒、永不 throw：記錄失敗不影響已成立的訂單。
  * 底線開頭的檔案不會被 vercel-build 當成 API entry。
@@ -12,6 +11,7 @@ import type { createAdminClient } from './supabase-admin.js'
 const EVENT_TIMEOUT_MS = 3000
 
 export interface OrderPlacedEventInput {
+  verifiedUserId?: string | null
   orderId: string
   totalPrice: number
   itemCount: number
@@ -25,7 +25,7 @@ export async function recordOrderPlaced(
   try {
     const { error } = await adminClient
       .rpc('insert_user_event_for_user', {
-        p_user_id: null,
+        p_user_id: input.verifiedUserId ?? null,
         p_event_type: 'order_placed',
         p_site: 'map',
         p_metadata: {

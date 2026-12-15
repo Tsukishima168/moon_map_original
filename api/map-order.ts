@@ -747,7 +747,24 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
 
   try {
     const adminClient = createAdminClient()
-    const orderPayload = order as OrderPayload
+    // Legacy clients without a session continue as guests. Never trust a body ID.
+    let verifiedId: string | null = null
+    const authorization = req.headers.authorization
+    if (authorization !== undefined) {
+      const token = typeof authorization === 'string' && /^Bearer [^ ]+$/.test(authorization)
+        ? authorization.slice(7) : ''
+      if (token) {
+        try {
+          const { data, error } = await adminClient.auth.getUser(token)
+          if (!error && data.user) verifiedId = data.user.id
+        } catch { /* Keep the cart intact if Passport is unavailable. */ }
+      }
+      if (!verifiedId || (order.user_id && order.user_id !== verifiedId)) {
+        // A 400 keeps the cart open instead of sending an unconfirmed LINE order.
+        return res.status(400).json({ error: '會員狀態已變更，請重新登入後再送出訂單' })
+      }
+    }
+    const orderPayload: OrderPayload = { ...order, user_id: verifiedId }
 
     // 公休日不收單：驗證通過後、計價與寫入之前。讀不到設定就放行（見上方說明）。
     const closureSettings = await loadPickupClosureSettings(adminClient)
@@ -796,6 +813,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
 
     // 下單足跡與 Discord 通知同時進行，回應只等較慢的一個（足跡最多約 3 秒）；兩者都不會 throw。
     const orderPlaced = recordOrderPlaced(adminClient, {
+      verifiedUserId: verifiedId,
       orderId: createdOrder.order_id,
       totalPrice: pricing.total,
       itemCount: pricing.items.length,
