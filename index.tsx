@@ -27,6 +27,7 @@ import {
   type MenuCategory,
   type MenuItemId,
 } from './lib/menu-shared';
+import { isPickupDateSelectable } from './lib/pickup-closure';
 import { STORE_LOCATION, STORE_RADIUS_METERS, distanceMeters } from './lib/store-location';
 import { CONFIG, MONO_FONT_STACK } from './src/config/site';
 import { SPOTIFY_PLAYLISTS } from './src/config/playlists';
@@ -92,25 +93,6 @@ const PENDING_REWARD_CLAIM_KEY = 'moonmoon_pending_reward_claim';
 // -- Fortune Slip (心情展籤) System --
 const FORTUNE_DATE_KEY = 'moonmoon_fortune_date';
 const FORTUNE_RESULT_KEY = 'moonmoon_fortune_result';
-
-function buildBlockedDateRange(startDate: string, endDate: string): string[] {
-  const [startYear, startMonth, startDay] = startDate.split('-').map(Number);
-  const [endYear, endMonth, endDay] = endDate.split('-').map(Number);
-  const current = new Date(startYear, startMonth - 1, startDay);
-  const end = new Date(endYear, endMonth - 1, endDay);
-  const dates: string[] = [];
-
-  while (current <= end) {
-    dates.push(
-      `${current.getFullYear()}-${String(current.getMonth() + 1).padStart(2, '0')}-${String(current.getDate()).padStart(2, '0')}`
-    );
-    current.setDate(current.getDate() + 1);
-  }
-
-  return dates;
-}
-
-const MANUAL_BLOCKED_DATES = buildBlockedDateRange('2026-04-12', '2026-04-19');
 
 function getTodayKey(): string {
   const d = new Date();
@@ -400,9 +382,6 @@ const App = () => {
   // v1.1：手機雙擊「前往結帳」會在同一個 tick 內觸發兩次 handleCheckout，
   // preorder_click 也跟著送兩次——用時間戳記擋掉 700ms 內的重複點擊。
   const preorderClickGuardRef = useRef(0);
-
-  // Helper for LINE browser detection
-  const isLineBrowser = typeof window !== 'undefined' && /Line/i.test(navigator.userAgent);
 
   // Easter Egg System
   const [showEasterEgg, setShowEasterEgg] = useState(false);
@@ -713,34 +692,32 @@ const App = () => {
   const [showHiddenMenu, setShowHiddenMenu] = useState(false);
 
   // --- DYNAMIC BLOCKED DATES ---
-  const [blockedDates, setBlockedDates] = useState<string[]>(MANUAL_BLOCKED_DATES);
+  const [pickupSettings, setPickupSettings] = useState<{ dailyCapacity: unknown; businessHours: unknown }>({
+    dailyCapacity: null,
+    businessHours: null,
+  });
 
   useEffect(() => {
-    async function fetchBlockedDates() {
+    async function fetchPickupSettings() {
       if (!supabase) return;
 
       try {
         const { data, error } = await supabase
           .from('business_settings')
-          .select('setting_value')
-          .eq('setting_key', 'daily_capacity')
-          .single();
+          .select('setting_key,setting_value')
+          .in('setting_key', ['daily_capacity', 'business_hours']);
 
         if (error) throw error;
 
-        if (data && data.setting_value && data.setting_value.special_dates) {
-          const specialDates = data.setting_value.special_dates;
-          // Filter out dates where capacity is 0
-          const blocked = Object.keys(specialDates).filter(date => specialDates[date] === 0);
-          setBlockedDates(Array.from(new Set([...MANUAL_BLOCKED_DATES, ...blocked])).sort());
-        }
+        const valueOf = (key: string): unknown => data?.find((row) => row.setting_key === key)?.setting_value ?? null;
+        setPickupSettings({ dailyCapacity: valueOf('daily_capacity'), businessHours: valueOf('business_hours') });
       } catch (e) {
-        console.error('Failed to fetch blocked dates', e);
+        console.error('Failed to fetch pickup settings', e);
       }
     }
 
     // Fetch on mount
-    fetchBlockedDates();
+    fetchPickupSettings();
   }, []);
 
   // Lunar New Year Eggs
@@ -761,18 +738,8 @@ const App = () => {
 
   // 決定哪些日期不可選 (灰底)
   const filterDate = (date: Date) => {
-    // 擋掉週一 (0 = 週日, 1 = 週一)
-    if (date.getDay() === 1) return false;
-
-    // 將日曆渲染的日期轉換為 YYYY-MM-DD 格式，用來比對資料庫設定
     const dateString = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
-
-    // 擋掉滿單或特休日期 (動態從資料庫讀取)
-    if (blockedDates.includes(dateString)) {
-      return false; // 滿單/店休
-    }
-
-    return true; // 開放
+    return isPickupDateSelectable(dateString, pickupSettings.dailyCapacity, pickupSettings.businessHours);
   };
 
   // Store UTM params on page load (not on checkout)
@@ -4319,7 +4286,7 @@ const App = () => {
                       marginTop: '10px'
                     }}
                   >
-                    {submitting ? '提交中...' : (isLineBrowser ? 'LINE Pay 結帳' : '確認訂單並提交')}
+                    {submitting ? '提交中...' : '確認訂單並提交'}
                   </button>
                 </div>
 
