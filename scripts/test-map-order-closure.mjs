@@ -165,6 +165,7 @@ function createStubClient({ settingsRows = [], settingsError = null, settingsThr
   return {
     inserts,
     calls,
+    rpc: () => ({ abortSignal: async () => ({ error: null }) }), // 建單後的 order_placed 事件
     from(table) {
       if (table === 'business_settings') {
         return {
