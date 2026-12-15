@@ -23,6 +23,11 @@ const { outputFiles } = await build({
   bundle: true, platform: 'node', format: 'esm', target: 'es2022', write: false,
   plugins: [stubAdminClient],
 });
+const closureLib = await build({
+  entryPoints: [new URL('../lib/pickup-closure.ts', import.meta.url).pathname],
+  bundle: true, platform: 'node', format: 'esm', target: 'es2022', write: false,
+});
+const { isPickupDateSelectable } = await import(`data:text/javascript;base64,${Buffer.from(closureLib.outputFiles[0].text).toString('base64')}`);
 const {
   default: handler,
   extractPickupDay,
@@ -218,6 +223,31 @@ const assertAccepted = ({ res, inserts }, label) => {
   assert.equal(res.statusCode, 200, `${label}: ${JSON.stringify(res.body)}`);
   assert.equal(inserts.length, 1, `${label}: order should be written`);
 };
+
+// 特別開店日（2027-02-08 初三，週一）：只放行該日，其他週一照擋；同日又加休或上限 0 時以休為準。
+const OPENING_HOURS = { closed_days: [1], special_closures: ['2027-01-21'], special_openings: ['2027-02-08'] };
+const openingRows = (hours, capacity = { default_limit: 5, special_dates: {} }) => [
+  { setting_key: 'daily_capacity', setting_value: capacity },
+  { setting_key: 'business_hours', setting_value: hours },
+];
+const submitOn = (pickup_date, rows) => submit({ order: { pickup_date }, client: createStubClient({ settingsRows: rows }) });
+assertAccepted(await submitOn('2027-02-08', openingRows(OPENING_HOURS)), 'handler 特別開店日 2/8');
+for (const monday of ['2027-02-01', '2027-02-15']) {
+  assertClosedRejection(await submitOn(monday, openingRows(OPENING_HOURS)), `handler 一般週一 ${monday}`);
+}
+assertClosedRejection(await submitOn('2027-01-21', openingRows(OPENING_HOURS)), 'handler 店休 1/21');
+assertClosedRejection(await submitOn('2027-02-08', openingRows({ ...OPENING_HOURS, special_closures: ['2027-02-08'] })), 'handler 同日加休與加開');
+assertClosedRejection(await submitOn('2027-02-08', openingRows(OPENING_HOURS, { special_dates: { '2027-02-08': 0 } })), 'handler 加開日上限 0');
+
+// 前端日曆：與伺服器同規則；設定還沒載入時仍擋週一。
+const selectable = (date, hours = OPENING_HOURS, capacity = {}) => isPickupDateSelectable(date, capacity, hours);
+assert.equal(selectable('2027-02-08'), true);
+assert.equal(selectable('2027-02-15'), false);
+assert.equal(selectable('2027-01-21'), false);
+assert.equal(selectable('2027-01-22', OPENING_HOURS, { special_dates: { '2027-01-22': 0 } }), false);
+assert.equal(selectable('2027-02-08', null, null), false);
+assert.equal(selectable('2027-02-09', null, null), true);
+assert.equal(selectable('2027-02-15', { closed_days: [] }), true);
 
 // 正式庫設定下：11/13、11/14、11/15（special_dates=0＋special_closures）與週一 11/02、11/16 全部拒。
 for (const pickup_date of ['2026-11-13', '2026-11-14', '2026-11-15', '2026-11-02', '2026-11-16']) {

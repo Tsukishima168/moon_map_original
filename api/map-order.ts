@@ -5,6 +5,9 @@ import { getAvailabilityState } from '../lib/menu-availability.js'
 import { INACTIVE_MENU_ITEM_IDS, resolveMenuItemId } from '../lib/menu-catalog.js'
 import { buildDiscordOrderContent, sendDiscordOrderMessage } from './_utils/discord-order-notify.js'
 import { recordOrderPlaced } from './_utils/order-placed-event.js'
+import { checkPickupDateClosure, extractPickupDay } from '../lib/pickup-closure.js'
+
+export { checkPickupDateClosure, extractPickupDay }
 
 export interface OrderPayload {
   order_number: string
@@ -665,11 +668,8 @@ const insertOrderWithRetry = async (
 // ---------------------------------------------------------------------------
 // 公休日／店休日檢查（2026-11-01）
 //
-// 前端日曆（index.tsx filterDate）只是方便顧客：週一一律灰掉、daily_capacity.special_dates
-// 值為 0 的日期灰掉。繞過網頁直接送單就擋不住，所以伺服器端也要把關。拒單條件（任一成立）：
-// 1. business_settings.daily_capacity.special_dates[日期] === 0（與前端一致）
-// 2. business_settings.business_hours.special_closures 含該日期
-// 3. 該日期的星期在 business_hours.closed_days（0=週日…6=週六，1=週一）
+// 前端日曆（index.tsx filterDate）只是方便顧客，繞過網頁直接送單就擋不住，所以伺服器端也要把關。
+// 兩邊共用 lib/pickup-closure.ts 的規則；特別開店日（special_openings）可放行原本公休的星期。
 // 設定讀不到時 fail-open（放行並 console.error）：前端日曆已經擋過，不能因為讀設定失敗
 // 擋掉所有正常訂單。拒單回 400，菜單頁（lib/map-order-client.ts）會把中文 error 顯示給顧客。
 // ---------------------------------------------------------------------------
@@ -680,88 +680,16 @@ export const INVALID_PICKUP_DATE_MESSAGE = '取貨日期格式不正確，請重
 const BUSINESS_SETTINGS_TABLE = 'business_settings'
 const DAILY_CAPACITY_KEY = 'daily_capacity'
 const BUSINESS_HOURS_KEY = 'business_hours'
-// 前端實際送的是本地日期 YYYY-MM-DD（index.tsx pickupDateStr）。只接受兩種完整格式，後面不能再有任何
-// 東西（含時區後綴、前後空白）：YYYY-MM-DD，或 YYYY-MM-DD 後接 T／一個空白，再接 HH:MM（可加 :SS）。
-const PICKUP_DAY_PATTERN = /^(\d{4})-(\d{2})-(\d{2})(?:[T ](?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d)?)?$/
-
-export interface PickupDay {
-  /** YYYY-MM-DD，取貨日當天（直接取字串，不經時區換算） */
-  date: string
-  /** 0=週日…6=週六；由年月日以 UTC 計算，不受伺服器時區影響 */
-  weekday: number
-}
-
-export type PickupClosureReason = 'special_date' | 'special_closure' | 'closed_weekday'
-
-export type PickupClosureResult =
-  | { closed: false }
-  | { closed: true; reason: PickupClosureReason; date: string }
 
 export interface PickupClosureSettings {
   /** business_settings.daily_capacity 的 setting_value（{ default_limit, special_dates }） */
   dailyCapacity: unknown
-  /** business_settings.business_hours 的 setting_value（{ closed_days, special_closures, ... }） */
+  /** business_settings.business_hours 的 setting_value（{ closed_days, special_closures, special_openings, ... }） */
   businessHours: unknown
 }
 
 const isPlainRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value)
-
-/**
- * 從 pickup_date 取出 YYYY-MM-DD 與星期；同時是取貨日格式的唯一判準（validateOrderRequestPayload
- * 也用它）。格式不符、或不是真的日期（例：2026-02-31）回傳 null。通過驗證的請求不會再遇到 null，
- * checkPickupDateClosure 對 null 仍維持放行，只是單獨呼叫時的保險。
- */
-export function extractPickupDay(pickupDate: unknown): PickupDay | null {
-  if (typeof pickupDate !== 'string') return null
-  const match = PICKUP_DAY_PATTERN.exec(pickupDate)
-  if (!match) return null
-
-  const year = Number(match[1])
-  const month = Number(match[2])
-  const day = Number(match[3])
-  // 用 UTC 建構再讀回：星期不受伺服器時區影響，也順便擋掉不存在的日期。
-  const utc = new Date(Date.UTC(year, month - 1, day))
-  if (utc.getUTCFullYear() !== year || utc.getUTCMonth() !== month - 1 || utc.getUTCDate() !== day) {
-    return null
-  }
-
-  return { date: `${match[1]}-${match[2]}-${match[3]}`, weekday: utc.getUTCDay() }
-}
-
-/**
- * 純函式：這個取貨日是否公休。設定任何欄位缺少、型別不對一律當作空值（不擋）。
- */
-export function checkPickupDateClosure(
-  pickupDate: unknown,
-  dailyCapacity: unknown,
-  businessHours: unknown
-): PickupClosureResult {
-  const pickupDay = extractPickupDay(pickupDate)
-  if (!pickupDay) return { closed: false }
-  const { date, weekday } = pickupDay
-
-  const specialDates = isPlainRecord(dailyCapacity) ? dailyCapacity.special_dates : undefined
-  if (isPlainRecord(specialDates) && specialDates[date] === 0) {
-    return { closed: true, reason: 'special_date', date }
-  }
-
-  const hours = isPlainRecord(businessHours) ? businessHours : null
-  const specialClosures = hours?.special_closures
-  if (
-    Array.isArray(specialClosures) &&
-    specialClosures.some((entry) => typeof entry === 'string' && entry.trim() === date)
-  ) {
-    return { closed: true, reason: 'special_closure', date }
-  }
-
-  const closedDays = hours?.closed_days
-  if (Array.isArray(closedDays) && closedDays.some((day) => day === weekday)) {
-    return { closed: true, reason: 'closed_weekday', date }
-  }
-
-  return { closed: false }
-}
 
 /**
  * 一次查 business_settings 的 daily_capacity 與 business_hours。查詢失敗（含丟例外）回傳 null，
