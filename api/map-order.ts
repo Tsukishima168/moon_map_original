@@ -4,6 +4,7 @@ import { createAdminClient } from './_utils/supabase-admin.js'
 import { getAvailabilityState } from '../lib/menu-availability.js'
 import { INACTIVE_MENU_ITEM_IDS, resolveMenuItemId } from '../lib/menu-catalog.js'
 import { buildDiscordOrderContent, sendDiscordOrderMessage } from './_utils/discord-order-notify.js'
+import { recordOrderPlaced } from './_utils/order-placed-event.js'
 
 export interface OrderPayload {
   order_number: string
@@ -865,6 +866,14 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       return res.status(500).json({ error: orderError.message })
     }
 
+    // 下單足跡與 Discord 通知同時進行，不拉長建單回應；兩者都不會 throw。
+    const orderPlaced = recordOrderPlaced(adminClient, {
+      orderId: createdOrder.order_id,
+      totalPrice: pricing.total,
+      itemCount: pricing.items.length,
+      mbtiType: normalizeMbtiType(orderPayload.mbti_type),
+    })
+
     // 建單成功才通知 Discord（伺服器端、寫入之後）。要 await：serverless 回應後未完成的
     // 請求可能被砍掉。sendDiscordOrderMessage 不會 throw、最多約 4 秒逾時，失敗不擋訂單。
     const discord = await sendDiscordOrderMessage(
@@ -891,6 +900,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         discord: discord.status,
       })
     }
+    await orderPlaced
 
     return res.status(200).json({
       success: true,
