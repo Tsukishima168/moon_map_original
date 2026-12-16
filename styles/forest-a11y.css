@@ -296,3 +296,36 @@ body .font-mono {
 aside.ku-universe-rail {
   --ku-nav-font: -apple-system, BlinkMacSystemFont, "PingFang TC", "Heiti TC", "Noto Sans CJK TC", "Microsoft JhengHei", system-ui, sans-serif;
 }
+
+.map-cart-feedback {
+  position: fixed;
+  bottom: calc(108px + env(safe-area-inset-bottom, 0px));
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(88%, 440px);
+  z-index: 9999;
+  text-align: center;
+  pointer-events: none;
+}
+.map-cart-feedback span {
+  display: inline-block;
+  background: #19362e;
+  color: #fff;
+  padding: 12px 18px;
+  border-radius: 18px;
+  box-shadow: 0 5px 18px #0c201f29;
+  overflow-wrap: anywhere;
+  font-size: .9rem;
+}
+.map-cart-bar { flex-wrap: wrap; gap: 4px; }
+.map-cart-bar button { min-height: 44px; min-width: 44px; }
+@media (max-width: 420px) {
+  .map-cart-bar { padding: 8px 12px !important; font-size: .875rem; }
+  .map-cart-bar button:last-child { padding-inline: 12px !important; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .map-cart-feedback span, .map-cart-bar { animation: map-cart-enter .24s ease-out both; }
+}
+@keyframes map-cart-enter {
+  from { opacity: 0; translate: 0 8px; }
+}
