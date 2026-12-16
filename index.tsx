@@ -374,7 +374,12 @@ const App = () => {
   const [showStory, setShowStory] = useState(false); // Original Easter Egg Modal (deprecated)
   const [showProfile, setShowProfile] = useState(false); // Profile Modal
   const [showDiscoverModal, setShowDiscoverModal] = useState(false);
-  const [cartToast, setCartToast] = useState<string | null>(null);
+  const [cartToast, setCartToast] = useState<{ message: string } | null>(null);
+  useEffect(() => {
+    if (!cartToast) return;
+    const timeout = window.setTimeout(() => setCartToast(null), 2500);
+    return () => window.clearTimeout(timeout);
+  }, [cartToast]);
   const [uiNotice, setUiNotice] = useState<{ message: string; tone: NoticeTone } | null>(null);
   const [storeBadgeStatus, setStoreBadgeStatus] = useState<'idle' | 'checking' | 'granted' | 'denied' | 'error'>('idle');
   const [storeDistance, setStoreDistance] = useState<number | null>(null);
@@ -1005,19 +1010,19 @@ const App = () => {
   const addCartItem = (itemName: string, spec: string, price: string) => {
     const priceValue = parseCartUnitPrice(price);
 
+    track('add_to_cart', {
+      currency: 'TWD',
+      value: priceValue,
+      items: [{
+        item_name: itemName,
+        item_variant: spec,
+        price: priceValue,
+        quantity: 1
+      }]
+    });
+    setCartToast({ message: `已加入 1 份 ${itemName}（${spec}）` });
     setCart(prev => {
       const existingIndex = prev.findIndex(i => i.name === itemName && i.spec === spec);
-
-      track('add_to_cart', {
-        currency: 'TWD',
-        value: priceValue,
-        items: [{
-          item_name: itemName,
-          item_variant: spec,
-          price: priceValue,
-          quantity: 1
-        }]
-      });
 
       if (existingIndex >= 0) {
         const newCart = [...prev];
@@ -1025,13 +1030,9 @@ const App = () => {
           ...newCart[existingIndex],
           count: newCart[existingIndex].count + 1,
         };
-        setCartToast(`已加 1 份：${itemName}`);
-        setTimeout(() => setCartToast(null), 2500);
         return newCart;
       }
 
-      setCartToast(`已加入：${itemName}`);
-      setTimeout(() => setCartToast(null), 2500);
       return [...prev, { name: itemName, spec, price, count: 1 }];
     });
   };
@@ -1221,7 +1222,10 @@ const App = () => {
     setCart(prev => prev.filter(i => !(i.name === itemName && i.spec === spec)));
   };
 
-  const clearCart = () => setCart([]);
+  const clearCart = () => {
+    setCartToast(null);
+    setCart([]);
+  };
 
   const notifyDiscordOrder = async (payload: Record<string, unknown>) => {
     if (typeof window === 'undefined') return;
@@ -2173,6 +2177,7 @@ const App = () => {
                                   <button
                                     key={pIdx}
                                     className="font-mono"
+                                    aria-label={`${item.name} ${spec} ${p.price}，加入一份，目前已選 ${inCart?.count ?? 0} 份`}
                                     onClick={(e) => { e.stopPropagation(); addToCart(item.name, spec, String(p.price)); }}
                                     style={{
                                       fontSize: '0.8rem',
@@ -3575,24 +3580,9 @@ const App = () => {
       )}
 
       {/* CART FEEDBACK TOAST (M7) */}
-      {cartToast && (
-        <div style={{
-          position: 'fixed',
-          bottom: '100px',
-          left: '50%',
-          transform: 'translateX(-50%)',
-          zIndex: 9999,
-          background: 'rgba(0,0,0,0.8)',
-          color: 'white',
-          padding: '12px 24px',
-          borderRadius: '30px',
-          fontSize: '0.9rem',
-          boxShadow: '0 4px 15px rgba(0,0,0,0.2)',
-          animation: 'fadeInUp 0.3s ease-out'
-        }}>
-          {cartToast}
-        </div>
-      )}
+      <div className="map-cart-feedback" role="status" aria-atomic="true">
+        {cartToast && !showCheckoutConfirm && <span>{cartToast.message}</span>}
+      </div>
 
       {uiNotice && (
         <div
@@ -4721,10 +4711,10 @@ const App = () => {
 
       {/* FLOATING CART BAR */}
       {
-        cart.length > 0 && (
-          <div style={{
+        cart.length > 0 && !showCheckoutConfirm && (
+          <div className="map-cart-bar" style={{
             position: 'fixed',
-            bottom: '20px',
+            bottom: 'calc(16px + env(safe-area-inset-bottom, 0px))',
             left: '50%',
             transform: 'translateX(-50%)',
             width: '90%',
@@ -4738,7 +4728,6 @@ const App = () => {
             justifyContent: 'space-between',
             alignItems: 'center',
             zIndex: 1500,
-            animation: 'fadeIn 0.3s'
           }}>
             <div style={{ fontWeight: 700 }}>
               已選 {cart.reduce((a, c) => a + c.count, 0)} 份甜點
