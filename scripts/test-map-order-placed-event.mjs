@@ -49,10 +49,10 @@ function stubClient({ insertError = null, rpcResult = { error: null }, rpcThrows
     },
   };
 }
-async function submit(client, order = {}) {
+async function submit(client, order = {}, headers = {}) {
   const res = { statusCode: 0, body: null, status(code) { this.statusCode = code; return this; }, json(body) { this.body = body; return this; } };
   globalThis.__MAP_ORDER_TEST_CLIENT__ = client;
-  await handler({ method: 'POST', headers: { origin: 'https://map.kiwimu.com' }, body: {
+  await handler({ method: 'POST', headers: { origin: 'https://map.kiwimu.com', ...headers }, body: {
     order: {
       order_number: 'ORD1101120000TEST', customer_name: '測試顧客', customer_phone: '0912345678', customer_email: 'guest@example.test',
       total_amount: 1, pickup_date: '2026-11-17', order_note: '私人備註', user_id: null, payment_status: 'pending', source: 'moon_map', ga_client_id: null, ...order,
@@ -76,9 +76,24 @@ async function submit(client, order = {}) {
 {
   const client = stubClient();
   await submit(client, { user_id: '11111111-1111-4111-8111-111111111111', mbti_type: '<img>' });
+  assert.equal(client.inserts[0].user_id, null);
   assert.equal(client.events[0].args.p_user_id, null);
   assert.equal(client.events[0].args.p_metadata.mbti_type, null);
   assert.equal(client.events[0].args.p_metadata.from_mbti_test, false);
+}
+{
+  const client = stubClient();
+  const id = '11111111-1111-4111-8111-111111111111';
+  client.auth = { getUser: async token => ({ data: { user: token === 'fixture' ? { id } : null } }) };
+  const headers = { authorization: 'Bearer fixture' };
+  assert.equal((await submit(client, { user_id: 'other' }, headers)).statusCode, 400);
+  assert.equal((await submit(client, {}, { authorization: 'Bearer expired' })).statusCode, 400);
+  assert.equal(client.inserts.length, 0);
+  assert.equal(client.events.length, 0);
+  assert.equal((await submit(client, { user_id: id }, headers)).statusCode, 200);
+  assert.equal(client.inserts[0].user_id, id);
+  assert.equal(client.events[0].args.p_user_id, id);
+  assert.ok(!JSON.stringify(client.events).includes('fixture'));
 }
 // 回應前必須等事件寫完（serverless 回應後會凍結）。
 {

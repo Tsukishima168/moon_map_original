@@ -9,13 +9,13 @@ export function trackUserEvent(
   metadata: Record<string, unknown> = {}
 ): void {
   if (!supabase) return;
-  supabase
+  void Promise.resolve(supabase
     .rpc('insert_user_event', {
       p_event_type: eventType,
       p_site: 'map',
       p_metadata: metadata,
-    })
+    }))
     .then(({ error }) => {
-      if (error) console.warn('[eventTracker] insert failed:', error.message);
-    });
+      if (error) console.warn('[eventTracker] insert failed', eventType);
+    }).catch(() => console.warn('[eventTracker] unavailable', eventType));
 }

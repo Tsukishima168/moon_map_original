@@ -1357,6 +1357,11 @@ const App = () => {
             utm_term: utmParams.utm_term,
           };
 
+      const session = user && supabase ? (await supabase.auth.getSession()).data.session : null;
+      if (user && (!session?.access_token || session.user.id !== user.id)) {
+        setCheckoutError('會員狀態已變更，請重新登入後再送出訂單。');
+        return;
+      }
       let apiStatus: number | null = null;
       let apiBody: unknown = null;
 
@@ -1364,7 +1369,10 @@ const App = () => {
       try {
         const orderRes = await fetch('/api/map-order', {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          headers: {
+            'Content-Type': 'application/json',
+            ...(session ? { Authorization: 'Bearer ' + session.access_token } : {}),
+          },
           body: JSON.stringify({
             order: {
               order_number: proposedOrderId,
@@ -1467,73 +1475,59 @@ const App = () => {
 
   // --- AUTH ---
   useEffect(() => {
-    const fetchProfile = async (userId: string) => {
-      if (!supabase) return;
-      try {
-        const { data, error } = await supabase
-          .from('profiles')
-          .select('nickname, mbti_type')
-          .eq('id', userId)
-          .single();
-        if (!error && data) {
-          setProfile(data);
-        }
-      } catch (err) {
-        console.error('Error fetching profile:', err);
-      }
+    const client = supabase;
+    if (!client) return;
+    let active = true;
+    let revision = 0;
+    let account: string | null = null;
+    // Supabase also emits SIGNED_IN while it restores a saved session on page load.
+    // Until the first check finishes, that is a restore and not a new login.
+    let restored = false;
+    let profileRevision = 0;
+    let refresh = 0;
+    const sync = async (source: string) => {
+      const current = ++revision;
+      const { data: { session } } = await client.auth.getSession();
+      if (!active || current !== revision) return;
+      restored = true;
+      const id = session?.user.id ?? null;
+      setUser(session?.user ?? null);
+      if (id === account) return;
+      account = id;
+      setProfile(null);
+      if (!id) return;
+      const expected = ++profileRevision;
+      trackUserEvent('site_visited', { site_id: 'moon_map', source, path: window.location.pathname });
+      trackUserEvent(source === 'initial_session' ? 'session_restored' : 'login_success', { source });
+      void Promise.resolve(client.rpc('update_last_seen', { p_site: 'map' })).catch(() => {});
+      const { data, error } = await client.from('profiles')
+        .select('nickname, mbti_type').eq('id', id).single();
+      if (active && account === id && profileRevision === expected && !error && data) setProfile(data);
     };
-
-    if (!supabase) return;
-
-    // 1. Check active session
-    supabase.auth.getSession().then(({ data: { session } }) => {
-      setUser(session?.user ?? null);
-      if (session?.user) {
-        fetchProfile(session.user.id);
-        supabase!.rpc('update_last_seen', { p_site: 'map' }).then(() => {});
-        trackUserEvent('site_visited', {
-          site_id: 'moon_map',
-          source: 'initial_session',
-          path: window.location.pathname,
-        });
-      }
-    });
-
-    // 2. Listen for auth changes
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
-      setUser(session?.user ?? null);
-      if (session?.user) {
-        fetchProfile(session.user.id);
-        if (event === 'SIGNED_IN') {
-          supabase!.rpc('update_last_seen', { p_site: 'map' }).then(() => {});
-          trackUserEvent('site_visited', {
-            site_id: 'moon_map',
-            source: 'auth_session',
-            path: window.location.pathname,
-          });
-        }
-      } else {
+    const schedule = (source: string) => {
+      revision++;
+      window.clearTimeout(refresh);
+      refresh = window.setTimeout(() => {
+        if (active) void sync(source).catch(() => console.warn('[map] session sync failed'));
+      }, 0);
+    };
+    schedule('initial_session');
+    const { data: { subscription } } = client.auth.onAuthStateChange((event) => {
+      if (event === 'SIGNED_OUT') {
+        revision++;
+        window.clearTimeout(refresh);
+        account = null;
+        profileRevision++;
+        setUser(null);
         setProfile(null);
-      }
+      } else if (event === 'SIGNED_IN') schedule(restored ? 'auth_session' : 'initial_session');
     });
-
-    const handlePassportAuthComplete = () => {
-      void supabase!.auth.getSession().then(({ data: { session } }) => {
-        setUser(session?.user ?? null);
-        if (session?.user) {
-          fetchProfile(session.user.id);
-          supabase!.rpc('update_last_seen', { p_site: 'map' }).then(() => {});
-          trackUserEvent('site_visited', {
-            site_id: 'moon_map',
-            source: 'passport_popup',
-            path: window.location.pathname,
-          });
-        }
-      });
-    };
+    const handlePassportAuthComplete = () => schedule('passport_popup');
     window.addEventListener(PASSPORT_AUTH_COMPLETE_EVENT, handlePassportAuthComplete);
 
     return () => {
+      active = false;
+      window.clearTimeout(refresh);
       window.removeEventListener(PASSPORT_AUTH_COMPLETE_EVENT, handlePassportAuthComplete);
       subscription.unsubscribe();
     };
