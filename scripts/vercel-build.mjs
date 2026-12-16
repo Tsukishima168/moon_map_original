@@ -95,6 +95,10 @@ function scanApiEntries(dir, prefix = '') {
 const apiEntries = scanApiEntries('api')
 console.log(`\n▶ Bundling ${apiEntries.length} API functions...`)
 
+// Supabase 在新加坡（ap-southeast-1）。API 預設跑在美國東岸，每次查資料庫都要跨太平洋，
+// 送出一張訂單要 3～7 秒；放到同一區，客人等得短，也比較不會中途斷線漏單。
+const API_REGIONS = ['sin1']
+
 // ── 5. Bundle 每個 function ──────────────────────────────────────────────────
 await Promise.all(
   apiEntries.map(async ({ file, route }) => {
@@ -119,6 +123,7 @@ await Promise.all(
         handler: 'index.cjs',  // 對應上面的 .cjs 檔名
         launcherType: 'Nodejs',
         shouldAddHelpers: true,
+        regions: API_REGIONS,
       })
     )
 

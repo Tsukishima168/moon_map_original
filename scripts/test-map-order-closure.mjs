@@ -35,6 +35,7 @@ const {
   validateOrderRequestPayload,
   CLOSED_PICKUP_DATE_MESSAGE,
   INVALID_PICKUP_DATE_MESSAGE,
+  INVALID_PICKUP_TIME_MESSAGE,
 } = await import(`data:text/javascript;base64,${Buffer.from(outputFiles[0].text).toString('base64')}`);
 
 // 正式庫 2026-11-01 店主設定 11/13–11/15 店休後的實際值。
@@ -185,7 +186,7 @@ function createStubClient({ settingsRows = [], settingsError = null, settingsThr
         };
       }
       if (table === 'orders') {
-        return { insert(row) {
+        return { select: () => { const q = { eq: () => q, gte: () => q, order: () => q, limit: async () => ({ data: [], error: null }) }; return q; }, insert(row) {
           inserts.push(structuredClone(row));
           return { select: () => ({ single: async () => ({ data: { id: 'db-uuid', ...row }, error: null }) }) };
         } };
@@ -347,18 +348,30 @@ for (const ok of ['2026-11-17', '2026-11-17T13:00', '2026-11-17 13:00', '2026-11
   assert.equal(validateOrderRequestPayload({ ...baseOrder, pickup_date: ok }, [cakeLine]), null, `validate ${ok}`);
 }
 
-// 合法格式照常通過，pickup_time 寫入值：純日期補 13:00，已帶時間原樣（空白分隔不可重複補 13:00）。
+// 帶時間：要在該日營業時段的整點，寫成跟商城一樣的時段；純日期（舊版菜單頁）仍補 13:00。
+// 11/17 週二 13–18、11/21 週六 11–19、11/22 週日 11–18；打烊整點沒有下一個時段。
 for (const [pickup_date, expectedPickupTime] of [
   ['2026-11-17', '2026-11-17 13:00'],
-  ['2026-11-17T13:00', '2026-11-17T13:00'],
-  ['2026-11-17T13:00:30', '2026-11-17T13:00:30'],
-  ['2026-11-17 10:30', '2026-11-17 10:30'],
-  ['2026-11-17 10:30:15', '2026-11-17 10:30:15'],
+  ['2026-11-17 13:00', '2026-11-17 13:00-14:00'],
+  ['2026-11-17T13:00', '2026-11-17 13:00-14:00'],
+  ['2026-11-17T13:00:00', '2026-11-17 13:00-14:00'],
+  ['2026-11-17 18:00', '2026-11-17 18:00'],
+  ['2026-11-21 11:00', '2026-11-21 11:00-12:00'],
+  ['2026-11-21 19:00', '2026-11-21 19:00'],
+  ['2026-11-22 18:00', '2026-11-22 18:00'],
 ]) {
   const result = await submit({ order: { pickup_date }, client: createStubClient({ settingsRows: PROD_SETTINGS_ROWS }) });
   assertAccepted(result, `handler 合法格式 ${pickup_date}`);
   assert.equal(result.inserts[0].pickup_time, expectedPickupTime, `pickup_time for ${pickup_date}`);
   assert.equal(result.calls.settings.length, 1);
+}
+
+// 不在營業時段或不是整點：400，不寫入。
+for (const pickup_date of ['2026-11-17 11:00', '2026-11-17 19:00', '2026-11-17 13:30', '2026-11-17T13:00:30', '2026-11-21 10:00', '2026-11-22 19:00']) {
+  const { res, inserts } = await submit({ order: { pickup_date }, client: createStubClient({ settingsRows: PROD_SETTINGS_ROWS }) });
+  assert.equal(res.statusCode, 400, pickup_date);
+  assert.equal(res.body.error, INVALID_PICKUP_TIME_MESSAGE, pickup_date);
+  assert.equal(inserts.length, 0, pickup_date);
 }
 
 // 合法格式但是店休日（含空白分隔時間）仍然擋下，回店休而不是格式錯誤。

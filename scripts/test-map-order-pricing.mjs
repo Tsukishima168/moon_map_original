@@ -131,7 +131,7 @@ function createStubClient({ menuError = null, menuItems = MENU_ITEMS, menuVarian
         return { select: () => ({ in: async () => ({ data: [], error: null }) }) };
       }
       if (table === 'orders') {
-        return { insert(row) {
+        return { select: () => { const q = { eq: () => q, gte: () => q, order: () => q, limit: async () => ({ data: [], error: null }) }; return q; }, insert(row) {
           inserts.push(structuredClone(row));
           return { select: () => ({ single: async () => ({ data: { id: 'db-uuid', ...row }, error: null }) }) };
         } };

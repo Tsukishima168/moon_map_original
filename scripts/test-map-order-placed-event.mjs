@@ -33,7 +33,7 @@ function stubClient({ insertError = null, rpcResult = { error: null }, rpcThrows
     inserts, events,
     from(table) {
       if (table === 'business_settings') return { select: () => ({ in: async () => ({ data: [], error: null }) }) };
-      if (table === 'orders') return { insert(row) {
+      if (table === 'orders') return { select: () => { const q = { eq: () => q, gte: () => q, order: () => q, limit: async () => ({ data: [], error: null }) }; return q; }, insert(row) {
         inserts.push(structuredClone(row));
         return { select: () => ({ single: async () => insertError ? { data: null, error: insertError } : { data: { id: 'db-uuid', ...row }, error: null } }) };
       } };

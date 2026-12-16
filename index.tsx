@@ -17,8 +17,11 @@ import {
   buildDiscordOrderPayload,
   buildGaPurchasePayload,
   buildLineOrderMessage,
+  getPickupTimeSlots,
   parseCartUnitPrice,
   resolveMapOrderOutcome,
+  REPEATED_ORDER_NOTICE,
+  shouldRetryMapOrder,
 } from './lib/map-order-client';
 import {
   attachMenuItemIds,
@@ -676,6 +679,7 @@ const App = () => {
   // --- CHECKOUT STATES ---
   const [showCheckoutConfirm, setShowCheckoutConfirm] = useState(false);
   const [pickupDate, setPickupDate] = useState<Date | null>(null);
+  const [pickupTime, setPickupTime] = useState('');
   const [orderNote, setOrderNote] = useState('');
   // New "Smart Form" Fields
   const [customerName, setCustomerName] = useState('');
@@ -1328,6 +1332,12 @@ const App = () => {
       setSubmitting(false);
       return;
     }
+    if (!pickupTime) {
+      showUiNotice('請選擇取貨時間。', 'warning');
+      submitLockRef.current = false;
+      setSubmitting(false);
+      return;
+    }
 
     // 將 Date object 轉成字串格式 'YYYY-MM-DD' 以備進 DB 和傳送通知
     const pickupDateStr = `${pickupDate.getFullYear()}-${String(pickupDate.getMonth() + 1).padStart(2, '0')}-${String(pickupDate.getDate()).padStart(2, '0')}`;
@@ -1370,48 +1380,55 @@ const App = () => {
       let apiBody: unknown = null;
 
       // 3. Save order via API（伺服器依資料庫價格重算金額，前端價格只作參考）
-      try {
-        const orderRes = await fetch('/api/map-order', {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            ...(session ? { Authorization: 'Bearer ' + session.access_token } : {}),
-          },
-          body: JSON.stringify({
-            order: {
-              order_number: proposedOrderId,
-              customer_name: customerName,
-              customer_phone: customerPhone,
-              customer_email: user?.email || null,
-              total_amount: totalAmount,
-              pickup_date: pickupDateStr,
-              order_note: orderNote || null,
-              user_id: user?.id || null,
-              payment_status: 'pending',
-              source: 'moon_map',
-              ga_client_id: gaClientId,
-              referrer: utmParams.referrer,
-              ...utmSet,
-              mbti_type: attribution.mbti_type,
-              from_mbti_test: attribution.from_mbti_test,
+      // 網路失敗或 5xx 自動再送一次（同一個訂單編號，伺服器不會重複建立）。
+      for (let attempt = 0; attempt < 2; attempt += 1) {
+        if (attempt > 0) await new Promise((resolve) => window.setTimeout(resolve, 800));
+        apiStatus = null;
+        apiBody = null;
+        try {
+          const orderRes = await fetch('/api/map-order', {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              ...(session ? { Authorization: 'Bearer ' + session.access_token } : {}),
             },
-            items: cart.map(item => ({
-              item_name: item.name,
-              item_spec: item.spec,
-              unit_price: parseCartUnitPrice(item.price),
-              quantity: item.count,
-              subtotal: parseCartUnitPrice(item.price) * item.count,
-            })),
-          }),
-        });
+            body: JSON.stringify({
+              order: {
+                order_number: proposedOrderId,
+                customer_name: customerName,
+                customer_phone: customerPhone,
+                customer_email: user?.email || null,
+                total_amount: totalAmount,
+                pickup_date: `${pickupDateStr} ${pickupTime}`,
+                order_note: orderNote || null,
+                user_id: user?.id || null,
+                payment_status: 'pending',
+                source: 'moon_map',
+                ga_client_id: gaClientId,
+                referrer: utmParams.referrer,
+                ...utmSet,
+                mbti_type: attribution.mbti_type,
+                from_mbti_test: attribution.from_mbti_test,
+              },
+              items: cart.map(item => ({
+                item_name: item.name,
+                item_spec: item.spec,
+                unit_price: parseCartUnitPrice(item.price),
+                quantity: item.count,
+                subtotal: parseCartUnitPrice(item.price) * item.count,
+              })),
+            }),
+          });
 
-        apiStatus = orderRes.status;
-        apiBody = await orderRes.json().catch(() => null);
-        if (!orderRes.ok) {
-          console.error('訂單儲存錯誤 (API):', orderRes.status, apiBody);
+          apiStatus = orderRes.status;
+          apiBody = await orderRes.json().catch(() => null);
+          if (!orderRes.ok) {
+            console.error('訂單儲存錯誤 (API):', orderRes.status, apiBody);
+          }
+        } catch (err) {
+          console.error('訂單 API 網路錯誤:', err);
         }
-      } catch (err) {
-        console.error('訂單 API 網路錯誤:', err);
+        if (!shouldRetryMapOrder(apiStatus)) break;
       }
 
       // 4. 依 API 回應決定下一步（規則見 lib/map-order-client.ts）
@@ -1429,13 +1446,13 @@ const App = () => {
         console.warn('Fallback: DB API failed, but proceeding to LINE redirect anyway (amount pending store confirmation).');
       }
 
-      const orderContact = { customerName, customerPhone, pickupDate: pickupDateStr, orderNote };
+      const orderContact = { customerName, customerPhone, pickupDate: pickupDateStr, pickupTime, orderNote };
 
       // 5. GA4 event — v1.1：只在訂單真的存進 DB 時才送 purchase（confirmed），
       // 避免「送出 purchase 但實際上沒有訂單」的幽靈轉換污染 GA4；金額用伺服器算的。
       // R5: beacon + event_callback（≤800ms 逾時），送出後才繼續跳 LINE，避免像過去
       // 一樣事件被導頁打斷、GA4 量不到。
-      if (outcome.kind === 'confirmed') {
+      if (outcome.kind === 'confirmed' && !outcome.repeated) {
         await sendReliableGaEvent('purchase', buildGaPurchasePayload(outcome));
       }
 
@@ -1448,7 +1465,9 @@ const App = () => {
       // 7. Build LINE message（確認：伺服器金額；未確認：預估金額＋待門市確認）
       const msg = buildLineOrderMessage(outcome, orderContact, cart);
 
-      if (outcome.kind === 'confirmed' && outcome.priceUpdated) {
+      if (outcome.kind === 'confirmed' && outcome.repeated) {
+        showUiNotice(REPEATED_ORDER_NOTICE, 'info');
+      } else if (outcome.kind === 'confirmed' && outcome.priceUpdated) {
         showUiNotice(PRICE_UPDATED_NOTICE, 'info');
       }
 
@@ -3975,7 +3994,7 @@ const App = () => {
                   <label style={{ display: 'block', marginBottom: '8px', fontWeight: 700, fontSize: '0.9rem' }}>預計取貨日期 Pickup Date <span style={{ color: 'red' }}>*</span></label>
                   <LazyPickupDatePicker
                     selected={pickupDate}
-                    onChange={(date: Date | null) => setPickupDate(date)}
+                    onChange={(date: Date | null) => { setPickupDate(date); setPickupTime(''); }}
                     minDate={getMinPickupDate()}
                     filterDate={filterDate}
                   />
@@ -3986,12 +4005,28 @@ const App = () => {
                   </p>
                 </div>
 
+                <div style={{ marginBottom: '20px' }}>
+                  <label htmlFor="pickup-time" style={{ display: 'block', marginBottom: '8px', fontWeight: 700, fontSize: '0.9rem' }}>預計取貨時間 Pickup Time <span style={{ color: 'red' }}>*</span></label>
+                  <select
+                    id="pickup-time"
+                    value={pickupTime}
+                    onChange={(e) => setPickupTime(e.target.value)}
+                    disabled={!pickupDate}
+                    style={{ width: '100%', padding: '12px', borderRadius: '8px', border: '1px solid var(--c-line)', fontSize: '1rem' }}
+                  >
+                    <option value="">{pickupDate ? '請選擇整點時段' : '請先選擇取貨日期'}</option>
+                    {pickupDate && getPickupTimeSlots(pickupDate).map((slot) => (
+                      <option key={slot} value={slot}>{slot}</option>
+                    ))}
+                  </select>
+                </div>
+
                 <div style={{ marginBottom: '30px' }}>
                   <label style={{ display: 'block', marginBottom: '8px', fontWeight: 700, fontSize: '0.9rem' }}>備註 Note (選填)</label>
                   <textarea
                     value={orderNote}
                     onChange={(e) => setOrderNote(e.target.value)}
-                    placeholder="例如：需要蠟燭、大概幾點到..."
+                    placeholder="例如：需要蠟燭、生日卡片..."
                     style={{ width: '100%', padding: '12px', borderRadius: '8px', border: '1px solid var(--c-line)', fontSize: '1rem', minHeight: '80px' }}
                   />
                 </div>
