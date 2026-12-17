@@ -6,6 +6,7 @@ import { INACTIVE_MENU_ITEM_IDS, resolveMenuItemId } from '../lib/menu-catalog.j
 import { buildDiscordOrderContent, sendDiscordOrderMessage } from './_utils/discord-order-notify.js'
 import { recordOrderPlaced } from './_utils/order-placed-event.js'
 import { checkPickupDateClosure, extractPickupDay } from '../lib/pickup-closure.js'
+import { storedPickupSlot } from '../lib/pickup-time.js'
 
 export { checkPickupDateClosure, extractPickupDay }
 
@@ -558,10 +559,19 @@ const isUniqueViolation = (error: { code?: string; message?: string } | null) =>
 const normalizePickupTime = (pickupDate: string) => {
   const value = String(pickupDate || '').trim()
   if (!value) return new Date().toISOString()
-  // 已帶時間（YYYY-MM-DDTHH:MM 或 YYYY-MM-DD HH:MM，驗證只放行這兩種）就原樣寫入；
-  // 只有純日期才補預設取貨時間 13:00。
-  if (value.includes('T') || value.includes(' ')) return value
+  const slot = readPickupSlot(value)
+  if (slot) return slot.stored ?? value // stored 為 null 的請求已在 handler 擋下
+  // 純日期＝還開著舊版菜單頁的客人：沿用預填 13:00，後台會標「時間待確認」。
   return `${value} 13:00`
+}
+
+/** 取出帶時間的取貨時段；純日期回傳 null。stored 為 null 代表不在營業時段。 */
+const readPickupSlot = (pickupDate: string): { stored: string | null } | null => {
+  const day = extractPickupDay(pickupDate)
+  const time = /[T ](\d{2}:\d{2})(?::00)?$/.exec(pickupDate)?.[1]
+  if (!day || pickupDate === day.date) return null
+  const slot = time ? storedPickupSlot(day.weekday, time) : null
+  return { stored: slot && `${day.date} ${slot}` }
 }
 
 const normalizeOrderSource = (source: string | null | undefined) => {
@@ -632,6 +642,70 @@ export const toCanonicalOrder = (
   }
 }
 
+// ---------------------------------------------------------------------------
+// 重複送單（2026-12-17）
+//
+// 11～12 月有三組完全相同的訂單，都是客人隔 12～84 分鐘又送一次（多半是 LINE 沒打開）。
+// 試算表只成立一張，資料庫卻多一張，還會占掉當日名額。兩種情況都沿用原訂單：
+// - 同一個訂單編號再送一次（菜單頁在網路失敗／5xx 後自動重試）。
+// - 編號不同，但 2 小時內姓名、電話、取貨時段、品項、備註全部相同且仍待付款。
+// ---------------------------------------------------------------------------
+const REPEAT_ORDER_WINDOW_MS = 2 * 60 * 60 * 1000
+
+type AdminClient = ReturnType<typeof createAdminClient>
+interface StoredOrder {
+  order_id: string
+  items: unknown
+  total_price: number | string
+  [key: string]: unknown
+}
+
+const itemsKey = (items: unknown): string =>
+  JSON.stringify(
+    Array.isArray(items)
+      ? items.map((item) => [item?.name, item?.variant_name ?? null, Number(item?.price), Number(item?.quantity)])
+      : null
+  )
+
+const isSameOrder = (stored: StoredOrder, order: CanonicalOrderPayload): boolean =>
+  stored.checkout_site === order.checkout_site &&
+  stored.status === 'pending' &&
+  stored.customer_name === order.customer_name &&
+  stored.phone === order.phone &&
+  stored.pickup_time === order.pickup_time &&
+  (stored.user_id ?? null) === order.user_id &&
+  (stored.delivery_notes ?? null) === order.delivery_notes &&
+  Number(stored.total_price) === order.total_price &&
+  itemsKey(stored.items) === itemsKey(order.items)
+
+/** 找 2 小時內內容完全相同的待付款訂單。查詢失敗就當作沒有，不擋正常下單。 */
+const findRepeatOrder = async (adminClient: AdminClient, order: CanonicalOrderPayload): Promise<StoredOrder | null> => {
+  try {
+    const { data, error } = await adminClient
+      .from('orders')
+      .select('*')
+      .eq('checkout_site', order.checkout_site)
+      .eq('status', 'pending')
+      .eq('phone', order.phone)
+      .eq('pickup_time', order.pickup_time)
+      .gte('created_at', new Date(Date.now() - REPEAT_ORDER_WINDOW_MS).toISOString())
+      .order('created_at', { ascending: false })
+      .limit(10)
+    if (error) throw error
+    return ((data ?? []) as StoredOrder[]).find((stored) => isSameOrder(stored, order)) ?? null
+  } catch (error) {
+    console.error('[map-order] 查詢重複訂單失敗，照常建單:', error)
+    return null
+  }
+}
+
+/** 訂單編號已存在時，確認是不是同一張（自動重試）。 */
+const findReplayedOrder = async (adminClient: AdminClient, order: CanonicalOrderPayload): Promise<StoredOrder | null> => {
+  const { data, error } = await adminClient.from('orders').select('*').eq('order_id', order.order_id).maybeSingle()
+  if (error) console.error('[map-order] 查詢既有訂單失敗:', error)
+  return data && isSameOrder(data as StoredOrder, order) ? (data as StoredOrder) : null
+}
+
 const insertOrderWithRetry = async (
   adminClient: ReturnType<typeof createAdminClient>,
   order: OrderPayload,
@@ -650,7 +724,7 @@ const insertOrderWithRetry = async (
       .single()
 
     if (!error && data) {
-      return { data, error: null }
+      return { data, error: null, replayed: false }
     }
 
     lastError = error
@@ -659,10 +733,13 @@ const insertOrderWithRetry = async (
       break
     }
 
+    const replayed = await findReplayedOrder(adminClient, canonicalOrder)
+    if (replayed) return { data: replayed, error: null, replayed: true }
+
     nextOrderNumber = buildOrderNumber()
   }
 
-  return { data: null, error: lastError }
+  return { data: null, error: lastError, replayed: false }
 }
 
 // ---------------------------------------------------------------------------
@@ -675,6 +752,7 @@ const insertOrderWithRetry = async (
 // ---------------------------------------------------------------------------
 
 export const CLOSED_PICKUP_DATE_MESSAGE = '這一天店休，請選其他取貨日'
+export const INVALID_PICKUP_TIME_MESSAGE = '這個時間不在營業時段，請重新選擇取貨時間'
 export const INVALID_PICKUP_DATE_MESSAGE = '取貨日期格式不正確，請重新選擇日期'
 
 const BUSINESS_SETTINGS_TABLE = 'business_settings'
@@ -784,6 +862,10 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       }
     }
 
+    if (readPickupSlot(orderPayload.pickup_date)?.stored === null) {
+      return res.status(400).json({ error: INVALID_PICKUP_TIME_MESSAGE })
+    }
+
     const pricingResult = await priceOrderItemsFromMenu(adminClient, items as OrderItemPayload[])
     if (!pricingResult.ok) {
       return res.status(pricingResult.status).json({ error: pricingResult.error })
@@ -800,7 +882,28 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       })
     }
 
-    const { data: createdOrder, error: orderError } = await insertOrderWithRetry(
+    // 沿用既有訂單時不再發 Discord、不再記下單足跡；只回傳菜單頁需要的欄位，不把整列資料庫內容送出去。
+    const respondWithExisting = (existing: StoredOrder, duplicate: boolean) => {
+      console.warn('[map-order] 重複送單，沿用既有訂單:', { order_id: existing.order_id, duplicate })
+      return res.status(200).json({
+        success: true,
+        duplicate,
+        order: {
+          order_id: existing.order_id,
+          order_number: existing.order_id,
+          items: existing.items,
+          total_price: Number(existing.total_price),
+        },
+      })
+    }
+
+    const repeated = await findRepeatOrder(
+      adminClient,
+      toCanonicalOrder(orderPayload, pricing, orderPayload.order_number || '')
+    )
+    if (repeated) return respondWithExisting(repeated, repeated.order_id !== orderPayload.order_number)
+
+    const { data: createdOrder, error: orderError, replayed } = await insertOrderWithRetry(
       adminClient,
       orderPayload,
       pricing
@@ -810,6 +913,8 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       console.error('[map-order] orders insert error:', orderError)
       return res.status(500).json({ error: orderError.message })
     }
+
+    if (replayed) return respondWithExisting(createdOrder, false)
 
     // 下單足跡與 Discord 通知同時進行，回應只等較慢的一個（足跡最多約 3 秒）；兩者都不會 throw。
     const orderPlaced = recordOrderPlaced(adminClient, {

@@ -6,11 +6,14 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
-import { build, transform, transformSync } from 'esbuild';
+import { build, transformSync } from 'esbuild';
 
 const toModule = async (code) => import(`data:text/javascript;base64,${Buffer.from(code).toString('base64')}`);
-const clientSrc = readFileSync(new URL('../lib/map-order-client.ts', import.meta.url), 'utf8');
-const client = await toModule((await transform(clientSrc, { loader: 'ts', format: 'esm', target: 'es2022' })).code);
+const { outputFiles: clientFiles } = await build({
+  entryPoints: [new URL('../lib/map-order-client.ts', import.meta.url).pathname],
+  bundle: true, format: 'esm', target: 'es2022', write: false,
+});
+const client = await toModule(clientFiles[0].text);
 const plain = (value) => JSON.parse(JSON.stringify(value)); // 跨 vm realm 比對用
 
 const CART = [
@@ -86,13 +89,13 @@ const confirmAndSendSrc = indexSrc.match(/const confirmAndSend = (async \(\) => 
 const confirmAndSendCode = transformSync(`(${confirmAndSendSrc})()`, { loader: 'ts' }).code;
 const LINE_PREFIX = 'https://line.me/R/oaMessage/@931cxefd/?text=';
 
-async function runCheckout(api, { mobile = true, cart = CART } = {}) {
-  const calls = { fetch: [], ga: [], discord: [], notices: [], checkoutErrors: [], cleared: 0, orderMessage: null, desktopSuccess: false, submitting: [] };
-  const window = { location: { href: 'https://map.kiwimu.com/menu' }, open() { throw new Error('window.open must not be called'); } };
+async function runCheckout(responses, { mobile = true, cart = CART, pickupTime = '14:00' } = {}) {
+  const calls = { waits: 0, fetch: [], ga: [], discord: [], notices: [], checkoutErrors: [], cleared: 0, orderMessage: null, desktopSuccess: false, submitting: [] };
+  const window = { setTimeout: (done) => { calls.waits += 1; done(); }, location: { href: 'https://map.kiwimu.com/menu' }, open() { throw new Error('window.open must not be called'); } };
   const context = {
     ...client,
     cart, submitting: false, submitLockRef: { current: false }, user: null, orderNote: '',
-    customerName: '測試顧客', customerPhone: '0912345678', pickupDate: new Date(2026, 9, 25),
+    customerName: '測試顧客', customerPhone: '0912345678', pickupDate: new Date(2026, 9, 25), pickupTime,
     setSubmitting: (value) => calls.submitting.push(value),
     setCheckoutError: (value) => calls.checkoutErrors.push(value),
     setShowCheckoutConfirm() {},
@@ -106,6 +109,8 @@ async function runCheckout(api, { mobile = true, cart = CART } = {}) {
     fetch: async (url, init) => {
       if (url !== '/api/map-order') throw new Error(`unexpected external request: ${url}`);
       calls.fetch.push(JSON.parse(init.body));
+      // 陣列＝依序回應（測自動重試）；單一值＝每次都一樣
+      const api = Array.isArray(responses) ? responses[calls.fetch.length - 1] : responses;
       if (api === 'network') throw new TypeError('Failed to fetch');
       return { ok: api.status >= 200 && api.status < 300, status: api.status, json: async () => (api.body === undefined ? Promise.reject(new SyntaxError('not json')) : api.body) };
     },
@@ -159,6 +164,8 @@ for (const api of [{ status: 500, body: { error: 'Internal server error' } }, { 
   assert.equal(calls.discord.length, 1);
   assert.equal(calls.discord[0].amountConfirmed, false);
   assert.equal(calls.discord[0].totalAmount, 3900);
+  assert.equal(calls.discord[0].pickupDate, '2026-10-25 14:00', '備援 Discord 要帶取貨時間');
+  assert.match(lineMessage, /取貨日期：2026-10-25\n取貨時間：14:00\n/);
   assert.equal(calls.cleared, 1);
   assert.equal(calls.checkoutErrors.at(-1), null);
 }
@@ -169,6 +176,8 @@ for (const api of [{ status: 500, body: { error: 'Internal server error' } }, { 
   assert.match(lineMessage, /總金額：\$4100\n（金額已依最新菜單更新）/);
   assert.match(lineMessage, /● 巴斯克乳酪蛋糕 \| 6吋 x 2（單價 \$1990）/);
   assert.doesNotMatch(lineMessage, /3900|預估金額|待門市確認/);
+  assert.match(lineMessage, /取貨日期：2026-10-25\n取貨時間：14:00\n/);
+  assert.equal(calls.fetch[0].order.pickup_date, '2026-10-25 14:00', '建單要把取貨時間送進 pickup_date');
   assert.deepEqual(calls.ga, [{ name: 'purchase', payload: {
     transaction_id: 'ORD-SERVER-1', value: 4100, currency: 'TWD',
     items: [
@@ -187,9 +196,46 @@ for (const api of [{ status: 500, body: { error: 'Internal server error' } }, { 
   const { calls, href } = await runCheckout({ status: 200, body: { order: SERVER_ORDER } }, { mobile: false, cart });
   assert.equal(href, 'https://map.kiwimu.com/menu');
   assert.equal(calls.desktopSuccess, true);
-  assert.match(calls.orderMessage, /總金額：\$4100\n取貨日期：2026-10-25/);
+  assert.match(calls.orderMessage, /總金額：\$4100\n取貨日期：2026-10-25\n取貨時間：14:00/);
   assert.equal(calls.notices.length, 0);
   assert.equal(calls.ga.length, 1);
+}
+// 2e2. 沒選取貨時間：停下提示，不建單、不轉 LINE。
+{
+  const { calls, lineMessage } = await runCheckout({ status: 200, body: { order: SERVER_ORDER } }, { pickupTime: '' });
+  assert.equal(calls.fetch.length, 0);
+  assert.equal(lineMessage, null);
+  assert.ok(calls.notices.some((notice) => notice.message === '請選擇取貨時間。'));
+}
+// 2e3. 整點時段：週二至五 13–18、週六 11–19、週日 11–18（可選到打烊整點）。
+assert.deepEqual(plain(client.getPickupTimeSlots(new Date(2026, 9, 25))), ['11:00', '12:00', '13:00', '14:00', '15:00', '16:00', '17:00', '18:00']); // 週日
+assert.deepEqual(plain(client.getPickupTimeSlots(new Date(2026, 9, 24))), ['11:00', '12:00', '13:00', '14:00', '15:00', '16:00', '17:00', '18:00', '19:00']); // 週六
+assert.deepEqual(plain(client.getPickupTimeSlots(new Date(2026, 9, 27))), ['13:00', '14:00', '15:00', '16:00', '17:00', '18:00']); // 週二
+// 舊呼叫端沒帶 pickupTime：訊息不出現取貨時間行，Discord 只帶日期。
+{
+  const contact = { customerName: 'A', customerPhone: '0912345678', pickupDate: '2026-10-25', orderNote: '' };
+  assert.doesNotMatch(client.buildLineOrderMessage({ kind: 'unconfirmed', orderNumber: 'X' }, contact, CART), /取貨時間/);
+  assert.equal(client.buildDiscordOrderPayload({ kind: 'unconfirmed', orderNumber: 'X' }, contact, CART).pickupDate, '2026-10-25');
+}
+// 2e4. 第一次失敗、重試成功：同一個訂單編號再送一次，照正常訂單處理，不發「未確認」通知。
+for (const first of ['network', { status: 500, body: null }, { status: 504 }]) {
+  const { calls, lineMessage } = await runCheckout([first, { status: 200, body: { order: SERVER_ORDER } }]);
+  assert.equal(calls.fetch.length, 2);
+  assert.deepEqual(calls.fetch[0], calls.fetch[1], '重試要送一模一樣的內容（含訂單編號）');
+  assert.equal(calls.waits, 1);
+  assert.equal(calls.discord.length, 0);
+  assert.equal(calls.ga.length, 1);
+  assert.match(lineMessage, /總金額：\$4100/);
+}
+// 2e5. 兩次都失敗才走備援；4xx 不重試。
+assert.equal((await runCheckout('network')).calls.fetch.length, 2);
+for (const status of [400, 401, 429]) assert.equal((await runCheckout({ status, body: null })).calls.fetch.length, 1);
+// 2e6. 伺服器認出重複送單：沿用原編號、提示客人、LINE 訊息註明，不再送一次 GA4 purchase。
+{
+  const { calls, lineMessage } = await runCheckout({ status: 200, body: { duplicate: true, order: SERVER_ORDER } });
+  assert.match(lineMessage, /訂單編號：ORD-SERVER-1\n（重複送出，與先前是同一張訂單）/);
+  assert.equal(calls.ga.length, 0);
+  assert.deepEqual(calls.notices, [{ message: client.REPEATED_ORDER_NOTICE, tone: 'info' }]);
 }
 // 2f. 200 但回應缺金額：當成未確認（不送 GA4、金額標待確認），沿用訂單編號。
 {

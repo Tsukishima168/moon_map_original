@@ -8,6 +8,8 @@
 //   Discord 也標示未確認；GA4 purchase 照舊不送（沒有寫進 DB 的訂單不算轉換）。
 // - 2xx → LINE、Discord、GA4 一律用伺服器回傳的 total_price 與逐項價格。
 
+import { pickupSlotsForWeekday } from './pickup-time';
+
 export interface CheckoutCartLine {
   name: string;
   spec: string;
@@ -23,7 +25,7 @@ export interface OrderLine {
 }
 
 export type MapOrderOutcome =
-  | { kind: 'confirmed'; orderNumber: string; total: number; lines: OrderLine[]; priceUpdated: boolean }
+  | { kind: 'confirmed'; orderNumber: string; total: number; lines: OrderLine[]; priceUpdated: boolean; repeated: boolean }
   | { kind: 'rejected'; message: string }
   | { kind: 'unconfirmed'; orderNumber: string };
 
@@ -34,6 +36,8 @@ export type ForwardableOutcome = Exclude<MapOrderOutcome, { kind: 'rejected' }>;
 export const LINE_CONTACT_HINT = '若問題持續，請直接以 LINE 聯繫門市。';
 export const ORDER_REJECTED_FALLBACK_MESSAGE = `這筆訂單目前無法線上送出，請重新整理菜單後再試。${LINE_CONTACT_HINT}`;
 export const PRICE_UPDATED_NOTICE = '價格已依最新菜單更新，請以訂單訊息中的金額為準。';
+
+export const REPEATED_ORDER_NOTICE = '這張訂單剛才已經收到，沿用原本的訂單編號，不會重複成立。想多訂一份，請調整數量後再送出。';
 
 const DEFAULT_SPEC_LABEL = '標準';
 const MAX_ERROR_MESSAGE_LENGTH = 200;
@@ -132,14 +136,29 @@ export function resolveMapOrderOutcome(input: {
     lines.length !== clientLines.length ||
     lines.some((line, index) => line.unitPrice !== clientLines[index]?.unitPrice);
 
-  return { kind: 'confirmed', orderNumber, total, lines, priceUpdated };
+  return { kind: 'confirmed', orderNumber, total, lines, priceUpdated, repeated: record?.duplicate === true };
+}
+
+/**
+ * 建單要不要自動再送一次：只有網路失敗與 5xx。再送時沿用同一個訂單編號，
+ * 伺服器認得同一張訂單，不會重複建立；4xx（含 429）重送也不會過，直接照原本流程處理。
+ */
+export function shouldRetryMapOrder(status: number | null): boolean {
+  return status === null || status >= 500;
 }
 
 export interface OrderContact {
   customerName: string;
   customerPhone: string;
   pickupDate: string;
+  /** HH:MM 整點；舊呼叫端沒帶時只顯示日期 */
+  pickupTime?: string;
   orderNote: string;
+}
+
+/** 該日可選的取貨整點（規則見 lib/pickup-time.ts，與建單 API 共用）。 */
+export function getPickupTimeSlots(date: Date): string[] {
+  return pickupSlotsForWeekday(date.getDay());
 }
 
 export function buildLineOrderMessage(
@@ -147,11 +166,12 @@ export function buildLineOrderMessage(
   contact: OrderContact,
   cart: CheckoutCartLine[]
 ): string {
-  const { customerName, customerPhone, pickupDate, orderNote } = contact;
+  const { customerName, customerPhone, pickupDate, pickupTime, orderNote } = contact;
   const confirmed = outcome.kind === 'confirmed';
 
   let msg = `【月島甜點訂單確認】\n`;
   msg += `訂單編號：${outcome.orderNumber}\n`;
+  if (outcome.kind === 'confirmed' && outcome.repeated) msg += `（重複送出，與先前是同一張訂單）\n`;
   msg += `訂購人：${customerName} (${customerPhone})\n`;
   msg += `手機號碼：${customerPhone}\n`;
   if (confirmed) {
@@ -161,6 +181,7 @@ export function buildLineOrderMessage(
     msg += `預估金額：$${sumOrderLines(cartToOrderLines(cart))}（系統暫時無法確認，待門市確認）\n`;
   }
   msg += `取貨日期：${pickupDate}\n`;
+  if (pickupTime) msg += `取貨時間：${pickupTime}\n`;
   if (orderNote) msg += `備註：${orderNote}\n`;
   msg += `\n訂購內容：\n`;
   if (confirmed) {
@@ -193,7 +214,7 @@ export function buildDiscordOrderPayload(
     orderId: outcome.orderNumber,
     totalAmount: confirmed ? outcome.total : sumOrderLines(cartToOrderLines(cart)),
     amountConfirmed: confirmed,
-    pickupDate: contact.pickupDate,
+    pickupDate: contact.pickupTime ? `${contact.pickupDate} ${contact.pickupTime}` : contact.pickupDate,
     customerName: contact.customerName,
     customerPhone: contact.customerPhone,
     orderNote: contact.orderNote,
