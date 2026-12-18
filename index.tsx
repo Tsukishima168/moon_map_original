@@ -9,7 +9,7 @@ import './styles/forest-a11y.css';
 import './styles/hidden-seal.css';
 import { supabase } from './lib/supabase';
 import { openPassportLogin, PASSPORT_AUTH_COMPLETE_EVENT } from './lib/authStorage';
-import { buildFromUrl, trackEvent, trackOutboundClick, trackUtmLanding } from './lib/crossSiteTracking';
+import { buildFromUrl, safeGaParams, trackEvent, trackOutboundClick, trackUtmLanding } from './lib/crossSiteTracking';
 import { trackUserEvent } from './lib/eventTracker';
 import { getOrderAttribution, syncAttributionFromUrl } from './lib/attribution';
 import {
@@ -320,7 +320,7 @@ const sendReliableGaEvent = (
 
     try {
       (window as any).gtag('event', eventName, {
-        ...payload,
+        ...safeGaParams(payload),
         transport_type: 'beacon',
         event_callback: () => {
           window.clearTimeout(timeoutId);

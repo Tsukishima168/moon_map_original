@@ -70,6 +70,26 @@ export function getUtmParamsFromUrl(input?: string): UtmParams {
   }
 }
 
+// GA4 會把事件裡名為 source／medium／campaign／campaign_id／term／content 的參數當成「流量來源」，
+// 一送出就把客人原本的來源（LINE、IG…）改成 hub、gacha 這類站內名稱（2026-12-18 追蹤審查）。
+// 所以送出前一律改名成 trigger_*。kiwimu 的 utils/analytics.ts 用同一套對照。
+const RESERVED_TRAFFIC_KEYS: Record<string, string> = {
+  source: 'trigger_source',
+  medium: 'trigger_medium',
+  campaign: 'trigger_campaign',
+  campaign_id: 'trigger_campaign_id',
+  term: 'trigger_term',
+  content: 'trigger_content',
+};
+
+export function safeGaParams<T extends Record<string, any>>(params: T = {} as T): Record<string, any> {
+  const safe: Record<string, any> = {};
+  Object.entries(params || {}).forEach(([key, value]) => {
+    safe[RESERVED_TRAFFIC_KEYS[key] ?? key] = value;
+  });
+  return safe;
+}
+
 export function trackEvent(eventName: string, params: Record<string, any> = {}) {
   if (typeof window === 'undefined' || typeof (window as any).gtag === 'undefined') {
     return;
@@ -77,7 +97,7 @@ export function trackEvent(eventName: string, params: Record<string, any> = {}) 
 
   (window as any).gtag('event', eventName, {
     site_id: SITE_ID,
-    ...params,
+    ...safeGaParams(params),
   });
 }
 
