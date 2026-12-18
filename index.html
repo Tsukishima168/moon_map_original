@@ -275,6 +275,13 @@
         if (internalFlag === '0') document.cookie = 'kw_internal=; domain=.kiwimu.com; path=/; max-age=0; SameSite=Lax; Secure';
         if (/(?:^|; )kw_internal=1(?:;|$)/.test(document.cookie)) gtag('set', { traffic_type: 'internal' });
       } catch (e) { /* 標記失敗不影響追蹤 */ }
+      // 從 LINE Pay 付款頁、Google／LINE 登入頁回來時，不要把它們當成新來源（否則客人原本的 LINE、IG 來源會被蓋掉）。
+      let ignoreReferrer = false;
+      try {
+        const refHost = document.referrer ? new URL(document.referrer).hostname : '';
+        ignoreReferrer = /(^|\.)(web-pay\.line\.me|sandbox-web-pay\.line\.me|access\.line\.me|accounts\.google\.com|accounts\.google\.com\.tw)$/.test(refHost);
+      } catch (e) { /* 讀不到 referrer 就照常 */ }
+      if (ignoreReferrer) gaConfig.ignore_referrer = true;
       gtag('config', gaId, gaConfig);
 
       // 客人手機上的錯誤：送 client_error 到 GA4（每頁最多 5 筆、同一錯誤只送一次，不含個資）
