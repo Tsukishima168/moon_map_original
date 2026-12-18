@@ -18,7 +18,7 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
-    "test": "node scripts/run-tests.mjs",
+    "test": "node scripts/run-tests.mjs && node scripts/test-ga-reserved-keys.mjs",
     "vercel-build": "node scripts/vercel-build.mjs",
     "deploy": "node scripts/vercel-build.mjs && vercel deploy --prebuilt --prod"
   },
