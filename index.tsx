@@ -22,6 +22,12 @@ import {
   resolveMapOrderOutcome,
   REPEATED_ORDER_NOTICE,
   shouldRetryMapOrder,
+  CHECKOUT_FIELD_LABELS,
+  listCheckoutErrorFields,
+  normalizeTwMobile,
+  validateCheckoutForm,
+  type CheckoutField,
+  type CheckoutFieldErrors,
 } from './lib/map-order-client';
 import {
   attachMenuItemIds,
@@ -270,6 +276,17 @@ const generateOrderNumberCandidate = () => {
   const randPart = Math.floor(Math.random() * 10000).toString().padStart(4, '0');
 
   return `ORD${datePart}${timePart}${randPart}`;
+};
+
+// --- CHECKOUT FORM STYLES ---
+const CHECKOUT_ERROR_BORDER = '2px solid rgb(145, 29, 29)';
+const CHECKOUT_FIELD_ERROR_STYLE: React.CSSProperties = {
+  color: 'rgb(145, 29, 29)', fontSize: '0.85rem', lineHeight: 1.5, margin: '6px 0 0',
+};
+// 送出按鈕固定在表單可視範圍底部：手機上不用先捲到最下面才看得到
+const CHECKOUT_STICKY_ACTIONS_STYLE: React.CSSProperties = {
+  position: 'sticky', bottom: 0, margin: '0 -24px -24px', padding: '12px 24px 20px',
+  background: 'rgba(255, 255, 255, 0.97)', borderTop: '1px solid rgba(0, 0, 0, 0.08)', zIndex: 2,
 };
 
 // --- TRACKING (Cross-site) ---
@@ -689,6 +706,9 @@ const App = () => {
   const submitLockRef = useRef(false);
   // 伺服器明確拒單（400）時顯示在結帳視窗裡的原因（不自動消失）
   const [checkoutError, setCheckoutError] = useState<string | null>(null);
+  // 表單欄位錯誤：一次標出全部缺漏，各欄位下方顯示原因
+  const [checkoutFieldErrors, setCheckoutFieldErrors] = useState<CheckoutFieldErrors>({});
+  const checkoutFieldRefs = useRef<Partial<Record<CheckoutField, HTMLElement | null>>>({});
   // Desktop Order Success Modal
   const [showDesktopOrderSuccess, setShowDesktopOrderSuccess] = useState(false);
   const [orderMessage, setOrderMessage] = useState('');
@@ -1301,6 +1321,45 @@ const App = () => {
     setShowCheckoutConfirm(true);
   };
 
+  // 帶客人到第一個要補的欄位（日期欄位只捲過去，不自動打開月曆）
+  const focusFirstCheckoutError = (fields: CheckoutField[]) => {
+    const first = fields[0];
+    if (!first || typeof window === 'undefined') return;
+    const target = checkoutFieldRefs.current[first];
+    if (!target) return;
+    window.setTimeout(() => {
+      target.scrollIntoView?.({ behavior: 'smooth', block: 'center' });
+      if (first !== 'date' && typeof (target as HTMLInputElement).focus === 'function') {
+        (target as HTMLInputElement).focus({ preventScroll: true });
+      }
+    }, 0);
+  };
+
+  const clearCheckoutFieldError = (field: CheckoutField) => {
+    setCheckoutFieldErrors((prev) => {
+      if (!prev[field]) return prev;
+      const next = { ...prev };
+      delete next[field];
+      return next;
+    });
+  };
+
+  // 沒送出就關掉表單：記下還缺哪些欄位，才知道客人卡在哪一步
+  const closeCheckoutForm = () => {
+    if (!submitting) {
+      const missing = listCheckoutErrorFields(
+        validateCheckoutForm({ customerName, customerPhone, pickupDate, pickupTime }).errors
+      );
+      track('checkout_form_close', {
+        missing_fields: missing.join(',') || 'none',
+        missing_count: missing.length,
+        had_error_shown: Object.keys(checkoutFieldErrors).length > 0 ? 'yes' : 'no',
+      });
+    }
+    setCheckoutFieldErrors({});
+    setShowCheckoutConfirm(false);
+  };
+
   const confirmAndSend = async () => {
     if (cart.length === 0) {
       showUiNotice('請先選擇至少一份甜點。', 'warning');
@@ -1312,32 +1371,24 @@ const App = () => {
     setSubmitting(true);
     setCheckoutError(null);
 
-    // 1. Validation
-    if (!customerName || customerName.length < 2) {
-      showUiNotice('請填寫完整姓名，至少需要 2 個字。', 'warning');
+    // 1. Validation：一次檢查全部欄位，標出所有缺漏並帶到第一個要補的欄位
+    const validation = validateCheckoutForm({ customerName, customerPhone, pickupDate, pickupTime });
+    if (!validation.ok || !pickupDate) {
+      const errorFields = listCheckoutErrorFields(validation.errors);
+      setCheckoutFieldErrors(validation.errors);
+      focusFirstCheckoutError(errorFields);
+      track('checkout_form_error', {
+        error_fields: errorFields.join(','),
+        error_count: errorFields.length,
+        first_error_field: errorFields[0],
+      });
       submitLockRef.current = false;
       setSubmitting(false);
       return;
     }
-    const phoneRegex = /^09\d{8}$/;
-    if (!customerPhone || !phoneRegex.test(customerPhone)) {
-      showUiNotice('請填寫有效的手機號碼，格式需為 09 開頭共 10 碼。', 'warning');
-      submitLockRef.current = false;
-      setSubmitting(false);
-      return;
-    }
-    if (!pickupDate) {
-      showUiNotice('請先選擇取貨日期。', 'warning');
-      submitLockRef.current = false;
-      setSubmitting(false);
-      return;
-    }
-    if (!pickupTime) {
-      showUiNotice('請選擇取貨時間。', 'warning');
-      submitLockRef.current = false;
-      setSubmitting(false);
-      return;
-    }
+    setCheckoutFieldErrors({});
+    const normalizedPhone = validation.phone;
+    if (normalizedPhone !== customerPhone) setCustomerPhone(normalizedPhone);
 
     // 將 Date object 轉成字串格式 'YYYY-MM-DD' 以備進 DB 和傳送通知
     const pickupDateStr = `${pickupDate.getFullYear()}-${String(pickupDate.getMonth() + 1).padStart(2, '0')}-${String(pickupDate.getDate()).padStart(2, '0')}`;
@@ -1396,7 +1447,7 @@ const App = () => {
               order: {
                 order_number: proposedOrderId,
                 customer_name: customerName,
-                customer_phone: customerPhone,
+                customer_phone: normalizedPhone,
                 customer_email: user?.email || null,
                 total_amount: totalAmount,
                 pickup_date: `${pickupDateStr} ${pickupTime}`,
@@ -1446,7 +1497,7 @@ const App = () => {
         console.warn('Fallback: DB API failed, but proceeding to LINE redirect anyway (amount pending store confirmation).');
       }
 
-      const orderContact = { customerName, customerPhone, pickupDate: pickupDateStr, pickupTime, orderNote };
+      const orderContact = { customerName: validation.name, customerPhone: normalizedPhone, pickupDate: pickupDateStr, pickupTime, orderNote };
 
       // 5. GA4 event — v1.1：只在訂單真的存進 DB 時才送 purchase（confirmed），
       // 避免「送出 purchase 但實際上沒有訂單」的幽靈轉換污染 GA4；金額用伺服器算的。
@@ -3871,11 +3922,11 @@ const App = () => {
       {/* CHECKOUT CONFIRMATION MODAL */}
       {
         showCheckoutConfirm && (
-          <div className="modal-overlay" onClick={() => setShowCheckoutConfirm(false)} style={{ zIndex: 3000 }}>
+          <div className="modal-overlay" onClick={closeCheckoutForm} style={{ zIndex: 3000 }}>
             <div className="modal-card" onClick={e => e.stopPropagation()} style={{ maxWidth: '500px', zIndex: 3001 }}>
               <div className="modal-header" style={{ background: CONFIG.BRAND_COLORS.forestGold }}>
                 <h3 className="font-mono" style={{ margin: 0 }}>訂購確認 Check Order</h3>
-                <button type="button" aria-label="關閉視窗" className="close-btn" onClick={() => setShowCheckoutConfirm(false)}>×</button>
+                <button type="button" aria-label="關閉視窗" className="close-btn" onClick={closeCheckoutForm}>×</button>
               </div>
               <div className="modal-body">
                 <div style={{ marginBottom: '20px', maxHeight: '30vh', overflowY: 'auto' }}>
@@ -3968,36 +4019,68 @@ const App = () => {
                 </p>
 
                 <div style={{ marginBottom: '15px' }}>
-                  <label style={{ display: 'block', marginBottom: '5px', fontWeight: 700, fontSize: '0.9rem' }}>訂購人姓名 Name <span style={{ color: 'red' }}>*</span></label>
+                  <label htmlFor="checkout-name" style={{ display: 'block', marginBottom: '5px', fontWeight: 700, fontSize: '0.9rem' }}>訂購人姓名 Name <span style={{ color: 'red' }}>*</span></label>
                   <input
+                    id="checkout-name"
+                    ref={(el) => { checkoutFieldRefs.current.name = el; }}
                     type="text"
+                    autoComplete="name"
                     placeholder="請輸入真實姓名"
                     value={customerName}
-                    onChange={(e) => setCustomerName(e.target.value)}
-                    style={{ width: '100%', padding: '12px', borderRadius: '8px', border: '1px solid var(--c-line)', fontSize: '1rem' }}
+                    aria-invalid={checkoutFieldErrors.name ? true : undefined}
+                    aria-describedby={checkoutFieldErrors.name ? 'checkout-name-error' : undefined}
+                    onChange={(e) => { setCustomerName(e.target.value); clearCheckoutFieldError('name'); }}
+                    style={{ width: '100%', padding: '12px', borderRadius: '8px', border: checkoutFieldErrors.name ? CHECKOUT_ERROR_BORDER : '1px solid var(--c-line)', fontSize: '1rem' }}
                   />
+                  {checkoutFieldErrors.name && <p id="checkout-name-error" style={CHECKOUT_FIELD_ERROR_STYLE}>{checkoutFieldErrors.name}</p>}
                 </div>
 
                 <div style={{ marginBottom: '15px' }}>
-                  <label style={{ display: 'block', marginBottom: '5px', fontWeight: 700, fontSize: '0.9rem' }}>手機號碼 Phone <span style={{ color: 'red' }}>*</span></label>
+                  <label htmlFor="checkout-phone" style={{ display: 'block', marginBottom: '5px', fontWeight: 700, fontSize: '0.9rem' }}>手機號碼 Phone <span style={{ color: 'red' }}>*</span></label>
                   <input
+                    id="checkout-phone"
+                    ref={(el) => { checkoutFieldRefs.current.phone = el; }}
                     type="tel"
-                    placeholder="09xxxxxxxx"
-                    maxLength={10}
+                    inputMode="tel"
+                    autoComplete="tel"
+                    placeholder="0912 345 678"
+                    maxLength={20}
                     value={customerPhone}
-                    onChange={(e) => setCustomerPhone(e.target.value)}
-                    style={{ width: '100%', padding: '12px', borderRadius: '8px', border: '1px solid var(--c-line)', fontSize: '1rem' }}
+                    aria-invalid={checkoutFieldErrors.phone ? true : undefined}
+                    aria-describedby={checkoutFieldErrors.phone ? 'checkout-phone-error' : undefined}
+                    onChange={(e) => { setCustomerPhone(e.target.value); clearCheckoutFieldError('phone'); }}
+                    onBlur={() => {
+                      const normalized = normalizeTwMobile(customerPhone);
+                      if (/^09\d{8}$/.test(normalized) && normalized !== customerPhone) setCustomerPhone(normalized);
+                    }}
+                    style={{ width: '100%', padding: '12px', borderRadius: '8px', border: checkoutFieldErrors.phone ? CHECKOUT_ERROR_BORDER : '1px solid var(--c-line)', fontSize: '1rem' }}
                   />
+                  {checkoutFieldErrors.phone && <p id="checkout-phone-error" style={CHECKOUT_FIELD_ERROR_STYLE}>{checkoutFieldErrors.phone}</p>}
                 </div>
 
-                <div style={{ marginBottom: '20px' }}>
+                <div
+                  ref={(el) => { checkoutFieldRefs.current.date = el; }}
+                  style={{ marginBottom: '20px', borderRadius: '10px', outline: checkoutFieldErrors.date ? CHECKOUT_ERROR_BORDER : undefined, outlineOffset: '4px' }}
+                >
                   <label style={{ display: 'block', marginBottom: '8px', fontWeight: 700, fontSize: '0.9rem' }}>預計取貨日期 Pickup Date <span style={{ color: 'red' }}>*</span></label>
                   <LazyPickupDatePicker
                     selected={pickupDate}
-                    onChange={(date: Date | null) => { setPickupDate(date); setPickupTime(''); }}
+                    onChange={(date: Date | null) => {
+                      setPickupDate(date);
+                      setPickupTime('');
+                      // 日期選好了：清掉日期的錯誤；時間的提示改成「請選擇取貨時間」
+                      setCheckoutFieldErrors((prev) => {
+                        if (!prev.date && !prev.time) return prev;
+                        const next = { ...prev };
+                        delete next.date;
+                        if (next.time && date) next.time = '請選擇取貨時間';
+                        return next;
+                      });
+                    }}
                     minDate={getMinPickupDate()}
                     filterDate={filterDate}
                   />
+                  {checkoutFieldErrors.date && <p role="alert" style={CHECKOUT_FIELD_ERROR_STYLE}>{checkoutFieldErrors.date}</p>}
                   <p style={{ fontSize: '0.8rem', color: CONFIG.BRAND_COLORS.grayText, marginTop: '5px' }}>
                     *請選擇您要來店取貨的日期<br />
                     最快取貨日期：三天後 | 灰色為滿單或公休日<br />
@@ -4009,16 +4092,19 @@ const App = () => {
                   <label htmlFor="pickup-time" style={{ display: 'block', marginBottom: '8px', fontWeight: 700, fontSize: '0.9rem' }}>預計取貨時間 Pickup Time <span style={{ color: 'red' }}>*</span></label>
                   <select
                     id="pickup-time"
+                    ref={(el) => { checkoutFieldRefs.current.time = el; }}
                     value={pickupTime}
-                    onChange={(e) => setPickupTime(e.target.value)}
+                    aria-invalid={checkoutFieldErrors.time ? true : undefined}
+                    onChange={(e) => { setPickupTime(e.target.value); clearCheckoutFieldError('time'); }}
                     disabled={!pickupDate}
-                    style={{ width: '100%', padding: '12px', borderRadius: '8px', border: '1px solid var(--c-line)', fontSize: '1rem' }}
+                    style={{ width: '100%', padding: '12px', borderRadius: '8px', border: checkoutFieldErrors.time ? CHECKOUT_ERROR_BORDER : '1px solid var(--c-line)', fontSize: '1rem' }}
                   >
                     <option value="">{pickupDate ? '請選擇整點時段' : '請先選擇取貨日期'}</option>
                     {pickupDate && getPickupTimeSlots(pickupDate).map((slot) => (
                       <option key={slot} value={slot}>{slot}</option>
                     ))}
                   </select>
+                  {checkoutFieldErrors.time && <p style={CHECKOUT_FIELD_ERROR_STYLE}>{checkoutFieldErrors.time}</p>}
                 </div>
 
                 <div style={{ marginBottom: '30px' }}>
@@ -4031,6 +4117,12 @@ const App = () => {
                   />
                 </div>
 
+                <div style={CHECKOUT_STICKY_ACTIONS_STYLE}>
+                {listCheckoutErrorFields(checkoutFieldErrors).length > 0 && (
+                  <p role="alert" style={{ ...CHECKOUT_FIELD_ERROR_STYLE, margin: '0 0 10px', fontWeight: 700 }}>
+                    還有 {listCheckoutErrorFields(checkoutFieldErrors).length} 項要補：{listCheckoutErrorFields(checkoutFieldErrors).map((field) => CHECKOUT_FIELD_LABELS[field]).join('、')}
+                  </p>
+                )}
                 {checkoutError && (
                   <p
                     role="alert"
@@ -4057,6 +4149,7 @@ const App = () => {
                 >
                   {submitting ? '傳送中...' : '確認並傳送至 LINE ➔'}
                 </button>
+                </div>
               </div>
             </div>
           </div>

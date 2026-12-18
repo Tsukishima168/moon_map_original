@@ -16,3 +16,8 @@
   background-color: #f9f9f9 !important;
   text-decoration: line-through;
 }
+
+/* 訂購表單的送出按鈕固定在底部（z-index 2），月曆要蓋在它上面，最後幾排日期才點得到 */
+.react-datepicker-popper {
+  z-index: 20;
+}

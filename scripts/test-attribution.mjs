@@ -11,7 +11,9 @@ const gaScript = [...html.matchAll(/<script type="module">([\s\S]*?)<\/script>/g
   .replace(/import \{ resolveEntryFrom \} from [^;]+;/, '');
 const attributionCode = transformSync(readFileSync(new URL('../lib/attribution.ts', import.meta.url), 'utf8'), { loader: 'ts', format: 'cjs' }).code;
 const runGA = (window) => {
-  const context = { window, dataLayer: window.dataLayer, URLSearchParams, module: { exports: {} },
+  window.addEventListener ||= () => {};
+  window.location.href ||= `https://${window.location.hostname}${window.location.pathname}${window.location.search}`;
+  const context = { window, dataLayer: window.dataLayer, URLSearchParams, URL, module: { exports: {} },
     document: { cookie: '', createElement: () => ({}), head: { appendChild() {} } } };
   vm.runInNewContext(attributionCode, context);
   vm.runInNewContext(gaScript, context);
@@ -25,6 +27,19 @@ for (const path of ['/menu', '/menu/', '/MENU']) {
   assert.equal(calls.filter(call => call[0] === 'event' && call[1] === 'menu_view').length, 1);
   assert.equal(calls.find(call => call[0] === 'config')[2].entry_from, 'mbti_universe_nav');
   assert.equal(calls.find(call => call[1] === 'menu_view')[2].utm_source, 'campaign');
+  // 網址上的 utm 已被清掉，GA4 的 page_location 要帶回原始 utm_source（不帶 from）
+  const pageLocation = new URL(calls.find(call => call[0] === 'config')[2].page_location);
+  assert.equal(pageLocation.searchParams.get('utm_source'), 'campaign');
+  assert.equal(pageLocation.searchParams.has('from'), false);
+  assert.equal(pageLocation.pathname, path);
+}
+
+// 沒有 utm 時 page_location 就是目前網址
+{
+  const window = { location: { hostname: 'map.kiwimu.com', pathname: '/', search: '' }, __MOON_MAP_INITIAL_SEARCH__: '', dataLayer: [] };
+  runGA(window);
+  const config = window.dataLayer.map(call => [...call]).find(call => call[0] === 'config');
+  assert.equal(config[2].page_location, 'https://map.kiwimu.com/');
 }
 
 for (const hostname of ['localhost', 'deployment-test.vercel.app']) {
