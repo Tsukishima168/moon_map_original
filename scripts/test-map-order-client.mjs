@@ -100,6 +100,10 @@ async function runCheckout(responses, { mobile = true, cart = CART, pickupTime =
     setCheckoutError: (value) => calls.checkoutErrors.push(value),
     setShowCheckoutConfirm() {},
     showUiNotice: (message, tone) => calls.notices.push({ message, tone }),
+    setCheckoutFieldErrors: (value) => { calls.fieldErrors = plain(value); },
+    focusFirstCheckoutError: (fields) => { calls.focused = plain(fields); },
+    setCustomerPhone: (value) => { calls.phoneSet = value; },
+    track: (name, payload) => calls.ga.push({ name, payload: plain(payload) }),
     generateOrderNumberCandidate: () => 'ORD-PROP',
     calculateTotal: () => cart.reduce((sum, item) => sum + client.parseCartUnitPrice(item.price) * item.count, 0),
     getGAClientId: () => null,
@@ -200,12 +204,14 @@ for (const api of [{ status: 500, body: { error: 'Internal server error' } }, { 
   assert.equal(calls.notices.length, 0);
   assert.equal(calls.ga.length, 1);
 }
-// 2e2. 沒選取貨時間：停下提示，不建單、不轉 LINE。
+// 2e2. 沒選取貨時間：停下並標在時間欄位，不建單、不轉 LINE。
 {
   const { calls, lineMessage } = await runCheckout({ status: 200, body: { order: SERVER_ORDER } }, { pickupTime: '' });
   assert.equal(calls.fetch.length, 0);
   assert.equal(lineMessage, null);
-  assert.ok(calls.notices.some((notice) => notice.message === '請選擇取貨時間。'));
+  assert.deepEqual(calls.fieldErrors, { time: '請選擇取貨時間' });
+  assert.deepEqual(calls.focused, ['time']);
+  assert.equal(calls.notices.length, 0);
 }
 // 2e3. 整點時段：週二至五 13–18、週六 11–19、週日 11–18（可選到打烊整點）。
 assert.deepEqual(plain(client.getPickupTimeSlots(new Date(2026, 9, 25))), ['11:00', '12:00', '13:00', '14:00', '15:00', '16:00', '17:00', '18:00']); // 週日

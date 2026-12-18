@@ -238,3 +238,46 @@ export function buildGaPurchasePayload(outcome: Extract<MapOrderOutcome, { kind:
     })),
   };
 }
+
+// ── 訂購表單檢查 ─────────────────────────────────────────────
+// 手機號碼常見寫法都收：0912 345 678、0912-345-678、+886 912 345 678、全形數字。
+// 回傳整理後的 10 碼；整理不出來就回傳去掉符號後的數字（讓檢查判定為錯）。
+export function normalizeTwMobile(raw: string): string {
+  const halfWidth = String(raw || '').replace(/[０-９]/g, (ch) => String.fromCharCode(ch.charCodeAt(0) - 0xfee0));
+  const digits = halfWidth.replace(/\D/g, '');
+  if (digits.startsWith('8860') && digits.length === 13) return digits.slice(3);
+  if (digits.startsWith('886') && digits.length === 12) return `0${digits.slice(3)}`;
+  if (digits.startsWith('9') && digits.length === 9) return `0${digits}`;
+  return digits;
+}
+
+export type CheckoutField = 'name' | 'phone' | 'date' | 'time';
+export type CheckoutFieldErrors = Partial<Record<CheckoutField, string>>;
+export const CHECKOUT_FIELD_ORDER: CheckoutField[] = ['name', 'phone', 'date', 'time'];
+export const CHECKOUT_FIELD_LABELS: Record<CheckoutField, string> = {
+  name: '姓名',
+  phone: '手機號碼',
+  date: '取貨日期',
+  time: '取貨時間',
+};
+
+export function validateCheckoutForm(input: {
+  customerName: string;
+  customerPhone: string;
+  pickupDate: Date | null;
+  pickupTime: string;
+}): { ok: boolean; errors: CheckoutFieldErrors; phone: string; name: string } {
+  const errors: CheckoutFieldErrors = {};
+  const name = String(input.customerName || '').trim();
+  const phone = normalizeTwMobile(input.customerPhone);
+  if (name.length < 2) errors.name = name ? '姓名至少需要 2 個字' : '請填寫姓名';
+  if (!phone) errors.phone = '請填寫手機號碼';
+  else if (!/^09\d{8}$/.test(phone)) errors.phone = '手機號碼要是 09 開頭的 10 碼，例如 0912 345 678';
+  if (!input.pickupDate) errors.date = '請選擇取貨日期';
+  if (!input.pickupTime) errors.time = input.pickupDate ? '請選擇取貨時間' : '選好日期後，再選取貨時間';
+  return { ok: Object.keys(errors).length === 0, errors, phone, name };
+}
+
+export function listCheckoutErrorFields(errors: CheckoutFieldErrors): CheckoutField[] {
+  return CHECKOUT_FIELD_ORDER.filter((field) => Boolean(errors[field]));
+}

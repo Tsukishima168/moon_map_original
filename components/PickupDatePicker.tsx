@@ -1,8 +1,12 @@
 import React from 'react';
-import DatePicker from 'react-datepicker';
+import DatePicker, { registerLocale } from 'react-datepicker';
+import { zhTW } from 'date-fns/locale/zh-TW';
 // 順序固定：套件 CSS 先、覆寫 CSS 後（覆寫要蓋過套件）。兩者都只在日期選擇器 chunk 載入時才進來。
 import 'react-datepicker/dist/react-datepicker.css';
 import '../styles/datepicker-overrides.css';
+
+// 月曆標題、星期改中文（原本是 December / Su Mo Tu）
+registerLocale('zh-TW', zhTW);
 
 interface PickupDatePickerProps {
   selected: Date | null;
@@ -17,7 +21,8 @@ const PickupDatePicker: React.FC<PickupDatePickerProps> = ({ selected, onChange,
     onChange={onChange}
     minDate={minDate}
     filterDate={filterDate}
-    dateFormat="yyyy-MM-dd"
+    locale="zh-TW"
+    dateFormat="yyyy-MM-dd（EEEEE）"
     placeholderText="請點擊選擇日期"
     className="custom-datepicker"
     required
