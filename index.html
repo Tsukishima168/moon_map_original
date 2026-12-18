@@ -267,6 +267,14 @@
       });
       const gaConfig = { page_location: pageLocation.toString() };
       if (entryFrom) gaConfig.entry_from = entryFrom;
+      // 自己人的裝置：用 ?kw_internal=1 打開任一站一次就記住（cookie 五站共用、兩年），
+      // GA4「內部流量」篩選會排除；?kw_internal=0 取消。不用 IP，避免把店內 Wi-Fi 的客人一起排除。
+      try {
+        const internalFlag = new URLSearchParams(window.__MOON_MAP_INITIAL_SEARCH__ || '').get('kw_internal');
+        if (internalFlag === '1') document.cookie = 'kw_internal=1; domain=.kiwimu.com; path=/; max-age=63072000; SameSite=Lax; Secure';
+        if (internalFlag === '0') document.cookie = 'kw_internal=; domain=.kiwimu.com; path=/; max-age=0; SameSite=Lax; Secure';
+        if (/(?:^|; )kw_internal=1(?:;|$)/.test(document.cookie)) gtag('set', { traffic_type: 'internal' });
+      } catch (e) { /* 標記失敗不影響追蹤 */ }
       gtag('config', gaId, gaConfig);
 
       // 客人手機上的錯誤：送 client_error 到 GA4（每頁最多 5 筆、同一錯誤只送一次，不含個資）
