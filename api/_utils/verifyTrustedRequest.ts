@@ -36,6 +36,9 @@ function getAllowedOrigins(): string[] {
     'https://www.kiwimu.com',
     'https://map.kiwimu.com',
     'https://moonmap.kiwimu.com',
+    // 舊正式別名：仍有 LINE 圖文選單／舊連結導入的真實客人（2026-12-18 查：30 天 13 次開始結帳、0 筆寫入）。
+    // 固定字串、非萬用字元，不開放其他 *.vercel.app 預覽網址。
+    'https://moon-map-original.vercel.app',
     'http://localhost:3000',
     'http://localhost:5173',
   ];
