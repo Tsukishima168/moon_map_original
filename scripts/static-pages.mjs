@@ -13,7 +13,32 @@ export const MENU_TITLE = '台南安南區甜點菜單｜千層、戚風、巴�
 // 與 src/config/site.ts 的 address_text／hours_text 一致（由測試把關）
 export const STORE_ADDRESS = '台南市安南區本原街一段97巷168號'
 export const STORE_HOURS = '週一公休；週二至五 13:00–18:00；週六 11:00–19:00；週日 11:00–18:00'
+export const STORE_PHONE = '06 247 5468'
 const LINE_URL = 'https://lin.ee/MndRHE2'
+
+// 只寫已確認事實，與 /menu 可見 FAQ 文字及 FAQPage JSON-LD 共用同一份來源。
+export const MENU_FAQS = [
+  {
+    question: '月島甜點店在哪裡？',
+    answer: `位於${STORE_ADDRESS}（果菜市場後面），電話 ${STORE_PHONE}。`,
+  },
+  {
+    question: '月島甜點營業時間是幾點？',
+    answer: `${STORE_HOURS}。`,
+  },
+  {
+    question: '月島甜點有內用嗎？',
+    answer: '提供內用與外帶；整顆慶祝蛋糕以預訂自取為主。',
+  },
+  {
+    question: '月島甜點菜單有哪些品項？',
+    answer: '主打千層、戚風、巴斯克、提拉米蘇與飲品，品項與價格見菜單頁，當週供應以店內為準。',
+  },
+  {
+    question: '可以預訂整顆蛋糕嗎？',
+    answer: '可以，請透過 shop.kiwimu.com 線上預訂或加入 LINE@ @931cxefd 訂購，最快三天後到店取貨，取貨前一天製作。',
+  },
+]
 
 const MENU_DESCRIPTION = `月島甜點菜單與價格：千層蛋糕、戚風蛋糕、巴斯克乳酪、提拉米蘇的品項、尺寸與售價。${STORE_ADDRESS}，線上預訂最快三天後到店取貨。`
 
@@ -100,17 +125,23 @@ export function renderMenuText(payload) {
     return `<section><h2>${escapeHtml(name)}</h2>${isDrinks ? '<p>飲品僅供店內飲用，不開放預訂。</p>' : ''}<ul>${items.join('')}</ul></section>`
   })
 
+  const faqItems = MENU_FAQS.map(
+    ({ question, answer }) => `<dt><strong>${escapeHtml(question)}</strong></dt><dd>${escapeHtml(answer)}</dd>`
+  ).join('')
+
   return `<main data-menu-text>
 <h1>月島甜點菜單與價格</h1>
-<p>月島甜點是台南安南區的甜點店，主要做千層蛋糕、戚風蛋糕、巴斯克乳酪和提拉米蘇。</p>
+<p>MOON MOON DESSERT 月島甜點咖啡店位於台南市安南區，主打千層蛋糕、戚風蛋糕、巴斯克乳酪與提拉米蘇，提供整顆慶祝蛋糕預訂自取。</p>
 <ul>
-<li>地址：${STORE_ADDRESS}</li>
+<li>地址：${STORE_ADDRESS}（果菜市場後面）</li>
+<li>電話：${STORE_PHONE}</li>
 <li>營業時間：${STORE_HOURS}</li>
 <li>預訂：線上預訂最快三天後到店取貨，公休日與滿單日除外。</li>
 <li><a href="https://shop.kiwimu.com/">線上預訂</a> · <a href="https://shop.kiwimu.com/shipping">取貨與配送</a></li>
-<li>詢問：<a href="${LINE_URL}">LINE 官方帳號</a></li>
+<li>詢問：<a href="${LINE_URL}">LINE 官方帳號 @931cxefd</a></li>
 </ul>
 ${sections.join('\n')}
+<section aria-label="常見問題"><h2>月島甜點常見問題</h2><dl>${faqItems}</dl></section>
 <p><a href="/">回首頁</a></p>
 </main>`
 }
@@ -137,8 +168,34 @@ export function fillMenuText(shell, payload) {
       })),
     })),
   }
+  const menuAuxSchema = {
+    '@context': 'https://schema.org',
+    '@graph': [
+      {
+        '@type': 'BreadcrumbList',
+        '@id': `${MENU_URL}#breadcrumb`,
+        itemListElement: [
+          { '@type': 'ListItem', position: 1, name: '月島甜點首頁', item: 'https://map.kiwimu.com/' },
+          { '@type': 'ListItem', position: 2, name: '甜點菜單與價格', item: MENU_URL },
+        ],
+      },
+      {
+        '@type': 'FAQPage',
+        '@id': `${MENU_URL}#faq`,
+        mainEntity: MENU_FAQS.map(({ question, answer }) => ({
+          '@type': 'Question',
+          name: question,
+          acceptedAnswer: { '@type': 'Answer', text: answer },
+        })),
+      },
+    ],
+  }
   const json = JSON.stringify(menu).replace(/</g, '\\u003c')
-  return shell.replace('</head>', () => `<script type="application/ld+json" id="menu-schema">${json}</script>\n</head>`)
+  const auxJson = JSON.stringify(menuAuxSchema).replace(/</g, '\\u003c')
+  return shell.replace(
+    '</head>',
+    () => `<script type="application/ld+json" id="menu-schema">${json}</script>\n<script type="application/ld+json" id="menu-faq-schema">${auxJson}</script>\n</head>`
+  )
     .replace(MENU_SLOT, () => body)
 }
 
