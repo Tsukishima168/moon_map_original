@@ -36,7 +36,7 @@ import {
   type MenuCategory,
   type MenuItemId,
 } from './lib/menu-shared';
-import { isPickupDateSelectable } from './lib/pickup-closure';
+import { getEffectiveMinAdvanceDays, isPickupDateSelectable } from './lib/pickup-closure';
 import { STORE_LOCATION, STORE_RADIUS_METERS, distanceMeters } from './lib/store-location';
 import { CONFIG, MONO_FONT_STACK } from './src/config/site';
 import { SPOTIFY_PLAYLISTS } from './src/config/playlists';
@@ -721,9 +721,14 @@ const App = () => {
   const [showHiddenMenu, setShowHiddenMenu] = useState(false);
 
   // --- DYNAMIC BLOCKED DATES ---
-  const [pickupSettings, setPickupSettings] = useState<{ dailyCapacity: unknown; businessHours: unknown }>({
+  const [pickupSettings, setPickupSettings] = useState<{
+    dailyCapacity: unknown;
+    businessHours: unknown;
+    reservationRules: unknown;
+  }>({
     dailyCapacity: null,
     businessHours: null,
+    reservationRules: null,
   });
 
   useEffect(() => {
@@ -734,12 +739,16 @@ const App = () => {
         const { data, error } = await supabase
           .from('business_settings')
           .select('setting_key,setting_value')
-          .in('setting_key', ['daily_capacity', 'business_hours']);
+          .in('setting_key', ['daily_capacity', 'business_hours', 'reservation_rules']);
 
         if (error) throw error;
 
         const valueOf = (key: string): unknown => data?.find((row) => row.setting_key === key)?.setting_value ?? null;
-        setPickupSettings({ dailyCapacity: valueOf('daily_capacity'), businessHours: valueOf('business_hours') });
+        setPickupSettings({
+          dailyCapacity: valueOf('daily_capacity'),
+          businessHours: valueOf('business_hours'),
+          reservationRules: valueOf('reservation_rules'),
+        });
       } catch (e) {
         console.error('Failed to fetch pickup settings', e);
       }
@@ -757,11 +766,16 @@ const App = () => {
   const [showFortuneModal, setShowFortuneModal] = useState(false);
   const [currentFortune, setCurrentFortune] = useState<{ level: string; text: string } | null>(null);
 
-  // 計算最小可選日期（三天前才能預訂）
+  // 計算最小可選日期（預設三天前，並與後台 reservation_rules.min_advance_days 同步）
   const getMinPickupDate = () => {
     const today = new Date();
     today.setHours(0, 0, 0, 0);
-    today.setDate(today.getDate() + 3);
+    const minAdvanceDays = getEffectiveMinAdvanceDays(pickupSettings.reservationRules);
+    if (minAdvanceDays === 3) {
+      today.setDate(today.getDate() + 3);
+    } else {
+      today.setDate(today.getDate() + minAdvanceDays);
+    }
     return today;
   };
 

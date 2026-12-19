@@ -32,6 +32,7 @@ const {
   default: handler,
   extractPickupDay,
   checkPickupDateClosure,
+  checkPickupLeadTime,
   validateOrderRequestPayload,
   CLOSED_PICKUP_DATE_MESSAGE,
   INVALID_PICKUP_DATE_MESSAGE,
@@ -254,9 +255,9 @@ assert.equal(selectable('2027-02-15', { closed_days: [] }), true);
 for (const pickup_date of ['2026-11-13', '2026-11-14', '2026-11-15', '2026-11-02', '2026-11-16']) {
   const client = createStubClient({ settingsRows: PROD_SETTINGS_ROWS });
   assertClosedRejection(await submit({ order: { pickup_date }, client }), `handler ${pickup_date}`);
-  // 一次查 daily_capacity 與 business_hours 兩列。
+  // 一次查 daily_capacity、business_hours 與 reservation_rules 三列。
   assert.equal(client.calls.settings.length, 1, 'settings should be read in a single query');
-  assert.deepEqual(client.calls.settings[0].values.sort(), ['business_hours', 'daily_capacity']);
+  assert.deepEqual(client.calls.settings[0].values.sort(), ['business_hours', 'daily_capacity', 'reservation_rules']);
 }
 
 // 只有其中一份設定也各自生效（另一份缺列 → 空值）。
@@ -407,4 +408,38 @@ for (const pickup_date of ['2026-11-13 10:00', '2026-11-14T10:00:00', '2026-11-1
 assert.match(CLOSED_PICKUP_DATE_MESSAGE, /[㐀-鿿]/);
 assert.ok(CLOSED_PICKUP_DATE_MESSAGE.length <= 200);
 
-console.log('Map order closure: server rejects special_dates=0 / special_closures / closed_days weekday before pricing, accepts normal days, special_dates!=0, missing settings and settings-read failure (fail-open); malformed pickup_date (trailing chars, timezone suffix, nonexistent day) is a 400 before settings are read; weekday is timezone-independent (5 TZs); no DB or network accessed.');
+// ---------------------------------------------------------------------------
+// D. 提前預訂天數（reservation_rules：min_advance_days / max_advance_days）
+// ---------------------------------------------------------------------------
+{
+  // 2026-12-19 00:30+08:00 = 2026-12-18T16:30:00Z → 台灣今日為 2026-12-19
+  const taipeiDec19Early = new Date('2026-12-18T16:30:00Z');
+  const rules = { min_advance_days: 3, max_advance_days: 60 };
+  assert.deepEqual(checkPickupLeadTime('2026-12-19', rules, taipeiDec19Early), {
+    valid: false, reason: 'too_soon', minAdvanceDays: 3, date: '2026-12-19',
+  });
+  assert.deepEqual(checkPickupLeadTime('2026-12-21', rules, taipeiDec19Early), {
+    valid: false, reason: 'too_soon', minAdvanceDays: 3, date: '2026-12-21',
+  });
+  assert.deepEqual(checkPickupLeadTime('2026-12-22', rules, taipeiDec19Early), { valid: true });
+  assert.deepEqual(checkPickupLeadTime('2027-02-17', rules, taipeiDec19Early), { valid: true });
+  assert.deepEqual(checkPickupLeadTime('2027-02-18', rules, taipeiDec19Early), {
+    valid: false, reason: 'too_far', maxAdvanceDays: 60, date: '2027-02-18',
+  });
+  assert.deepEqual(checkPickupLeadTime('2026-12-19', null, taipeiDec19Early), { valid: true });
+
+  // handler 端整合：有設定 reservation_rules 時，低於 min_advance_days 必須在計價／寫入前擋 400
+  const rowsWithLead = [
+    ...PROD_SETTINGS_ROWS,
+    { setting_key: 'reservation_rules', setting_value: { min_advance_days: 3, max_advance_days: 60 } },
+  ];
+  const tooSoon = await submit({
+    order: { pickup_date: '2026-11-17' },
+    client: createStubClient({ settingsRows: rowsWithLead }),
+  });
+  assert.equal(tooSoon.res.statusCode, 400, 'handler must reject pickup_date earlier than min_advance_days');
+  assert.match(tooSoon.res.body.error, /至少提前 3 天/);
+  assert.equal(tooSoon.inserts.length, 0);
+}
+
+console.log('Map order closure: server rejects special_dates=0 / special_closures / closed_days weekday and reservation_rules lead-time violations before pricing, accepts normal days, special_dates!=0, missing settings and settings-read failure (fail-open); malformed pickup_date (trailing chars, timezone suffix, nonexistent day) is a 400 before settings are read; weekday is timezone-independent (5 TZs); no DB or network accessed.');

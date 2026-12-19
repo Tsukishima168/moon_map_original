@@ -78,6 +78,83 @@ export function checkPickupDateClosure(
   return { closed: false }
 }
 
+export type PickupLeadTimeResult =
+  | { valid: true }
+  | { valid: false; reason: 'too_soon'; minAdvanceDays: number; date: string }
+  | { valid: false; reason: 'too_far'; maxAdvanceDays: number; date: string }
+
+const DEFAULT_MIN_ADVANCE_DAYS = 3
+const MS_PER_DAY = 86_400_000
+
+const taipeiDateFormatter = new Intl.DateTimeFormat('en-CA', {
+  timeZone: 'Asia/Taipei',
+  year: 'numeric',
+  month: '2-digit',
+  day: '2-digit',
+})
+
+function dateKeyToUtcDayMs(dateKey: string): number {
+  const [y, m, d] = dateKey.split('-').map(Number)
+  return Date.UTC(y, m - 1, d)
+}
+
+/**
+ * 解析 business_settings.reservation_rules 的提前天數設定（供前端日曆與伺服器共用）。
+ */
+export function parseReservationLeadDays(reservationRules: unknown): {
+  minAdvanceDays: number | null
+  maxAdvanceDays: number | null
+} {
+  if (!isPlainRecord(reservationRules)) {
+    return { minAdvanceDays: null, maxAdvanceDays: null }
+  }
+  const rawMin = reservationRules.min_advance_days
+  const rawMax = reservationRules.max_advance_days
+  const minAdvanceDays =
+    typeof rawMin === 'number' && Number.isInteger(rawMin) && rawMin >= 0 ? rawMin : null
+  const maxAdvanceDays =
+    typeof rawMax === 'number' && Number.isInteger(rawMax) && rawMax > 0 ? rawMax : null
+  return { minAdvanceDays, maxAdvanceDays }
+}
+
+/**
+ * 純函式：檢查取貨日是否符合後台設定的提前預訂天數（以台灣時區 Asia/Taipei 日曆日為準）。
+ * 若未設定 reservation_rules 則維持 fail-open 放行。
+ */
+export function checkPickupLeadTime(
+  pickupDate: unknown,
+  reservationRules: unknown,
+  now: Date = new Date()
+): PickupLeadTimeResult {
+  const pickupDay = extractPickupDay(pickupDate)
+  if (!pickupDay) return { valid: true }
+
+  const { minAdvanceDays, maxAdvanceDays } = parseReservationLeadDays(reservationRules)
+  if (minAdvanceDays === null && maxAdvanceDays === null) {
+    return { valid: true }
+  }
+
+  const todayTaipeiKey = taipeiDateFormatter.format(now)
+  const dayDiff = Math.round((dateKeyToUtcDayMs(pickupDay.date) - dateKeyToUtcDayMs(todayTaipeiKey)) / MS_PER_DAY)
+
+  if (minAdvanceDays !== null && dayDiff < minAdvanceDays) {
+    return { valid: false, reason: 'too_soon', minAdvanceDays, date: pickupDay.date }
+  }
+  if (maxAdvanceDays !== null && dayDiff > maxAdvanceDays) {
+    return { valid: false, reason: 'too_far', maxAdvanceDays, date: pickupDay.date }
+  }
+
+  return { valid: true }
+}
+
+/**
+ * 前端日曆用：取得最小提前預訂天數（設定還沒載入時回退 3 天）。
+ */
+export function getEffectiveMinAdvanceDays(reservationRules: unknown): number {
+  const { minAdvanceDays } = parseReservationLeadDays(reservationRules)
+  return minAdvanceDays ?? DEFAULT_MIN_ADVANCE_DAYS
+}
+
 /**
  * 前端日曆用：設定還沒載入或缺 closed_days 時仍要擋週一；伺服器端則維持 fail-open。
  */
