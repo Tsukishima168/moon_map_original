@@ -5,10 +5,10 @@ import { getAvailabilityState } from '../lib/menu-availability.js'
 import { INACTIVE_MENU_ITEM_IDS, resolveMenuItemId } from '../lib/menu-catalog.js'
 import { buildDiscordOrderContent, sendDiscordOrderMessage } from './_utils/discord-order-notify.js'
 import { recordOrderPlaced } from './_utils/order-placed-event.js'
-import { checkPickupDateClosure, extractPickupDay } from '../lib/pickup-closure.js'
+import { checkPickupDateClosure, checkPickupLeadTime, extractPickupDay } from '../lib/pickup-closure.js'
 import { storedPickupSlot } from '../lib/pickup-time.js'
 
-export { checkPickupDateClosure, extractPickupDay }
+export { checkPickupDateClosure, checkPickupLeadTime, extractPickupDay }
 
 export interface OrderPayload {
   order_number: string
@@ -758,20 +758,23 @@ export const INVALID_PICKUP_DATE_MESSAGE = '取貨日期格式不正確，請重
 const BUSINESS_SETTINGS_TABLE = 'business_settings'
 const DAILY_CAPACITY_KEY = 'daily_capacity'
 const BUSINESS_HOURS_KEY = 'business_hours'
+const RESERVATION_RULES_KEY = 'reservation_rules'
 
 export interface PickupClosureSettings {
   /** business_settings.daily_capacity 的 setting_value（{ default_limit, special_dates }） */
   dailyCapacity: unknown
   /** business_settings.business_hours 的 setting_value（{ closed_days, special_closures, special_openings, ... }） */
   businessHours: unknown
+  /** business_settings.reservation_rules 的 setting_value（{ min_advance_days, max_advance_days, ... }） */
+  reservationRules: unknown
 }
 
 const isPlainRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value)
 
 /**
- * 一次查 business_settings 的 daily_capacity 與 business_hours。查詢失敗（含丟例外）回傳 null，
- * 呼叫端 fail-open；查得到但缺其中一列／欄位，該份設定視為空值。
+ * 一次查 business_settings 的 daily_capacity、business_hours 與 reservation_rules。
+ * 查詢失敗（含丟例外）回傳 null，呼叫端 fail-open；查得到但缺其中一列／欄位，該份設定視為空值。
  */
 export async function loadPickupClosureSettings(
   adminClient: Pick<ReturnType<typeof createAdminClient>, 'from'>
@@ -780,7 +783,7 @@ export async function loadPickupClosureSettings(
     const { data, error } = await adminClient
       .from(BUSINESS_SETTINGS_TABLE)
       .select('setting_key,setting_value')
-      .in('setting_key', [DAILY_CAPACITY_KEY, BUSINESS_HOURS_KEY])
+      .in('setting_key', [DAILY_CAPACITY_KEY, BUSINESS_HOURS_KEY, RESERVATION_RULES_KEY])
 
     if (error) {
       console.error('[map-order] 讀取公休日設定失敗，略過公休日檢查:', error)
@@ -795,7 +798,11 @@ export async function loadPickupClosureSettings(
       return null
     }
 
-    return { dailyCapacity: valueOf(DAILY_CAPACITY_KEY), businessHours: valueOf(BUSINESS_HOURS_KEY) }
+    return {
+      dailyCapacity: valueOf(DAILY_CAPACITY_KEY),
+      businessHours: valueOf(BUSINESS_HOURS_KEY),
+      reservationRules: valueOf(RESERVATION_RULES_KEY),
+    }
   } catch (err) {
     console.error('[map-order] 讀取公休日設定發生例外，略過公休日檢查:', err)
     return null
@@ -859,6 +866,19 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
           reason: closure.reason,
         })
         return res.status(400).json({ error: CLOSED_PICKUP_DATE_MESSAGE })
+      }
+      const leadTime = checkPickupLeadTime(orderPayload.pickup_date, closureSettings.reservationRules)
+      if (!leadTime.valid) {
+        const message =
+          leadTime.reason === 'too_soon'
+            ? `取貨日期需至少提前 ${leadTime.minAdvanceDays} 天預訂，請重新選擇取貨日期`
+            : `取貨日期最多僅開放提前 ${leadTime.maxAdvanceDays} 天預訂，請重新選擇取貨日期`
+        console.warn('[map-order] 取貨日不符提前預訂天數規則，拒絕建立訂單:', {
+          order_number: orderPayload.order_number ?? null,
+          pickup_date: leadTime.date,
+          reason: leadTime.reason,
+        })
+        return res.status(400).json({ error: message })
       }
     }
 

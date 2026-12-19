@@ -54,6 +54,12 @@ assert.equal(menuSchema['@id'], MENU_URL)
 assert.equal(menuSchema.hasMenuSection[0].hasMenuItem[0].name, '<b>測試&品')
 assert.equal(menuSchema.hasMenuSection.flatMap(section => section.hasMenuItem).length,
   livePayload.data.flatMap(category => category.items).length)
+const auxJson = menuPage.match(/id="menu-faq-schema">([^<]*)<\/script>/)[1]
+const auxSchema = JSON.parse(auxJson)
+assert.equal(auxSchema['@graph'][0]['@type'], 'BreadcrumbList')
+assert.equal(auxSchema['@graph'][1]['@type'], 'FAQPage')
+assert.equal(auxSchema['@graph'][1].mainEntity.length, 5)
+assert.ok(menuPage.includes('月島甜點店在哪裡？'))
 
 // 不是正式菜單就不寫文字版，但頁面外殼照常
 for (const bad of [null, { success: false }, { ...livePayload, fallback: true }, { ...livePayload, data: [] }, { ...livePayload, data: [null] }]) {

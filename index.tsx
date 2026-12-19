@@ -36,7 +36,7 @@ import {
   type MenuCategory,
   type MenuItemId,
 } from './lib/menu-shared';
-import { isPickupDateSelectable } from './lib/pickup-closure';
+import { getEffectiveMinAdvanceDays, isPickupDateSelectable } from './lib/pickup-closure';
 import { STORE_LOCATION, STORE_RADIUS_METERS, distanceMeters } from './lib/store-location';
 import { CONFIG, MONO_FONT_STACK } from './src/config/site';
 import { SPOTIFY_PLAYLISTS } from './src/config/playlists';
@@ -721,9 +721,14 @@ const App = () => {
   const [showHiddenMenu, setShowHiddenMenu] = useState(false);
 
   // --- DYNAMIC BLOCKED DATES ---
-  const [pickupSettings, setPickupSettings] = useState<{ dailyCapacity: unknown; businessHours: unknown }>({
+  const [pickupSettings, setPickupSettings] = useState<{
+    dailyCapacity: unknown;
+    businessHours: unknown;
+    reservationRules: unknown;
+  }>({
     dailyCapacity: null,
     businessHours: null,
+    reservationRules: null,
   });
 
   useEffect(() => {
@@ -734,12 +739,16 @@ const App = () => {
         const { data, error } = await supabase
           .from('business_settings')
           .select('setting_key,setting_value')
-          .in('setting_key', ['daily_capacity', 'business_hours']);
+          .in('setting_key', ['daily_capacity', 'business_hours', 'reservation_rules']);
 
         if (error) throw error;
 
         const valueOf = (key: string): unknown => data?.find((row) => row.setting_key === key)?.setting_value ?? null;
-        setPickupSettings({ dailyCapacity: valueOf('daily_capacity'), businessHours: valueOf('business_hours') });
+        setPickupSettings({
+          dailyCapacity: valueOf('daily_capacity'),
+          businessHours: valueOf('business_hours'),
+          reservationRules: valueOf('reservation_rules'),
+        });
       } catch (e) {
         console.error('Failed to fetch pickup settings', e);
       }
@@ -757,11 +766,16 @@ const App = () => {
   const [showFortuneModal, setShowFortuneModal] = useState(false);
   const [currentFortune, setCurrentFortune] = useState<{ level: string; text: string } | null>(null);
 
-  // 計算最小可選日期（三天前才能預訂）
+  // 計算最小可選日期（預設三天前，並與後台 reservation_rules.min_advance_days 同步）
   const getMinPickupDate = () => {
     const today = new Date();
     today.setHours(0, 0, 0, 0);
-    today.setDate(today.getDate() + 3);
+    const minAdvanceDays = getEffectiveMinAdvanceDays(pickupSettings.reservationRules);
+    if (minAdvanceDays === 3) {
+      today.setDate(today.getDate() + 3);
+    } else {
+      today.setDate(today.getDate() + minAdvanceDays);
+    }
     return today;
   };
 
@@ -970,19 +984,51 @@ const App = () => {
     setHeaderImage(images[Math.floor(Math.random() * images.length)]);
   }, []);
 
-  // LIFF Initialization
+  // LIFF Initialization（僅於 LINE 內建瀏覽器或 LIFF 回跳時按需載入 SDK，避免一般訪客下載外部腳本）
   useEffect(() => {
-    const liff = (window as any).liff;
-    if (liff && CONFIG.LINKS.liff_id !== "YOUR_LIFF_ID") {
+    if (CONFIG.LINKS.liff_id === "YOUR_LIFF_ID") return;
+    const params = new URLSearchParams(window.location.search);
+    const shouldLoadLiff =
+      /\bLine\//i.test(navigator.userAgent) ||
+      params.has('liff.state') ||
+      params.has('liffClientId');
+    if (!shouldLoadLiff) return;
+
+    let active = true;
+    const initLiff = (liff: any) => {
+      if (!active || !liff) return;
       liff.init({ liffId: CONFIG.LINKS.liff_id })
         .then(() => {
+          if (!active) return;
           setLiffReady(true);
           setIsLiff(liff.isInClient());
         })
         .catch((err: any) => {
           console.error('LIFF Init failed', err);
         });
+    };
+
+    if ((window as any).liff) {
+      initLiff((window as any).liff);
+      return () => { active = false; };
     }
+
+    const existing = document.querySelector<HTMLScriptElement>('script[data-liff-sdk="true"]');
+    const script = existing ?? document.createElement('script');
+    const onLoad = () => initLiff((window as any).liff);
+    script.addEventListener('load', onLoad, { once: true });
+    if (!existing) {
+      script.dataset.liffSdk = 'true';
+      script.async = true;
+      script.charset = 'utf-8';
+      script.src = 'https://static.line-scdn.net/liff/edge/2/sdk.js';
+      document.head.appendChild(script);
+    }
+
+    return () => {
+      active = false;
+      script.removeEventListener('load', onLoad);
+    };
   }, []);
 
   // AUTO-OPEN MENU: 僅 hash #menu 時開 modal；路徑 /menu 用 onlyMenuView 渲染僅目錄頁
@@ -1074,9 +1120,12 @@ const App = () => {
       return;
     }
 
-    const passportWindow = !isMobileDevice() ? window.open('', '_blank', 'noopener') : null;
+    // 不能在 window.open 帶 'noopener'（標準會強制回傳 null，導致載入畫面與錯誤關閉失效並殘留空白頁）；
+    // 改於取得視窗控制權後立即清空 opener 兼顧安全與控制權。
+    const passportWindow = !isMobileDevice() ? window.open('', '_blank') : null;
 
     if (passportWindow) {
+      passportWindow.opener = null;
       passportWindow.document.write(`
         <!DOCTYPE html>
         <html lang="zh-TW">
@@ -1832,6 +1881,7 @@ const App = () => {
           // 手機：開啟新視窗顯示圖片，讓用戶長按保存
           const newWindow = window.open('', '_blank');
           if (newWindow) {
+            newWindow.opener = null;
             newWindow.document.write(`
               <!DOCTYPE html>
               <html>
