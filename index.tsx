@@ -1,3 +1,5 @@
+import { useMemberBalance } from "./lib/useMemberBalance";
+import StoreVisitProofPanel from './components/StoreVisitProofPanel';
 
 import React, { useState, useEffect, useRef } from 'react';
 import { createRoot } from 'react-dom/client';
@@ -380,6 +382,7 @@ const useNearViewport = <T extends Element>(ref: React.RefObject<T | null>, root
 
 const App = () => {
   const [user, setUser] = useState<any>(null);
+  const memberBalance = useMemberBalance(supabase, user?.id);
   const [isLogoutBusy, setIsLogoutBusy] = useState(false);
   const [cart, setCart] = useState<CartItem[]>([]);
   const [showLogin, setShowLogin] = useState(false);
@@ -2522,6 +2525,12 @@ const App = () => {
           </div>
 
           <div className="season04-actions">
+          {import.meta.env.VITE_STORE_VISIT_PROOF === 'true' && (
+            <details><summary>門市到訪憑證</summary>
+              <StoreVisitProofPanel key={user?.id ?? 'guest'} userId={user?.id ?? null} onRequestLogin={() => setShowLogin(true)} onEvent={track} />
+            </details>
+          )}
+          <a className="btn-entry" href={buildFromUrl(CONFIG.LINKS.passport_url, 'map_wallet', { screen: 'passport' })} onClick={() => track('wallet_open', { source_site: 'map' })}>回護照查看會員點數{memberBalance === null ? "" : ` · ${memberBalance} P`} ↗</a>
           <a href={passportUrl} target="_blank" rel="noreferrer" className="btn-entry" onClick={() => track('click_hero_checkin')}>
             <div>
               <span className="font-mono text-yellow" style={{ fontSize: '0.75rem' }}>01 // INTERACT</span>

@@ -15,6 +15,7 @@
     "node": "24.x"
   },
   "scripts": {
+    "test:economy-v2": "node --test --experimental-strip-types lib/economyContract.test.ts lib/economyAdapter.test.ts lib/economyUi.test.ts lib/modalFocus.test.ts && node scripts/verify-economy-v2.mjs",
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
