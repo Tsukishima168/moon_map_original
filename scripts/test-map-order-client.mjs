@@ -87,7 +87,7 @@ const REJECT_UI_MESSAGE = `${REJECT_MESSAGE}。${client.LINE_CONTACT_HINT}`;
 const indexSrc = readFileSync(new URL('../index.tsx', import.meta.url), 'utf8');
 const confirmAndSendSrc = indexSrc.match(/const confirmAndSend = (async \(\) => \{[\s\S]*?\n  \});/)[1];
 const confirmAndSendCode = transformSync(`(${confirmAndSendSrc})()`, { loader: 'ts' }).code;
-const LINE_PREFIX = 'https://line.me/R/oaMessage/@931cxefd/?text=';
+const LINE_PREFIX = 'https://line.me/R/oaMessage/%40kiwimu/?';
 
 async function runCheckout(responses, { mobile = true, cart = CART, pickupTime = '14:00' } = {}) {
   const calls = { waits: 0, fetch: [], ga: [], discord: [], notices: [], checkoutErrors: [], cleared: 0, orderMessage: null, desktopSuccess: false, submitting: [] };
@@ -131,6 +131,7 @@ async function runCheckout(responses, { mobile = true, cart = CART, pickupTime =
   await vm.runInNewContext(confirmAndSendCode, context);
   const href = window.location.href;
   const lineMessage = href.startsWith(LINE_PREFIX) ? decodeURIComponent(href.slice(LINE_PREFIX.length)) : null;
+  if (lineMessage !== null) assert.ok(!lineMessage.startsWith("text="), "LINE must open with the order itself");
   return { calls, href, lineMessage };
 }
 
