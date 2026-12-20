@@ -11,16 +11,21 @@
     "patisserie",
     "brand-navigation"
   ],
+  "engines": {
+    "node": "24.x"
+  },
   "scripts": {
+    "test:economy-v2": "node --test --experimental-strip-types lib/economyContract.test.ts lib/economyAdapter.test.ts lib/economyUi.test.ts lib/modalFocus.test.ts && node scripts/verify-economy-v2.mjs",
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
-    "vercel-build": "node scripts/vercel-build.mjs && node scripts/verify-economy-api-bundle.mjs",
-    "test:economy-v2": "node --test --experimental-strip-types lib/economyContract.test.ts lib/economyAdapter.test.ts lib/economyUi.test.ts lib/modalFocus.test.ts && node scripts/verify-economy-v2.mjs",
-    "deploy": "npm run vercel-build && vercel deploy --prebuilt --prod"
+    "test": "node scripts/run-tests.mjs && node scripts/test-ga-reserved-keys.mjs",
+    "vercel-build": "node scripts/vercel-build.mjs",
+    "deploy": "node scripts/vercel-build.mjs && vercel deploy --prebuilt --prod"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.91.1",
+    "date-fns": "^4.4.0",
     "react": "^19.2.3",
     "react-datepicker": "^9.1.0",
     "react-dom": "^19.2.3"
@@ -29,7 +34,6 @@
     "@types/node": "^26.1.0",
     "@types/react": "^19.2.17",
     "@types/react-dom": "^19.2.3",
-    "@vercel/node": "^5.8.23",
     "@vitejs/plugin-react": "^5.0.0",
     "esbuild": "^0.28.0",
     "typescript": "^6.0.3",

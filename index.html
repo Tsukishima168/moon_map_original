@@ -6,10 +6,10 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0" />
 
   <!-- Primary Meta Tags -->
-  <title>Moon Map｜Moon Moon 月島甜點｜台南安南區甜點菜單與品牌地圖</title>
-  <meta name="title" content="Moon Map｜Moon Moon 月島甜點｜台南安南區甜點菜單與品牌地圖" />
-  <meta name="description" content="Moon Map 是 Moon Moon 月島甜點的公開品牌地圖與世界觀入口。查看台南安南區本原街門市資訊、甜點菜單與 Kiwimu 角色故事。">
-  <meta name="keywords" content="月島,月島甜點,MOON MOON,KIWIMU,台南甜點,安南區甜點,MBTI,療癒甜點,台南下午茶" />
+  <title>台南安南區蛋糕店・生日蛋糕預訂｜月島甜點 Moon Moon</title>
+  <meta name="title" content="台南安南區蛋糕店・生日蛋糕預訂｜月島甜點 Moon Moon" />
+  <meta name="description" content="台南安南區蛋糕店月島甜點，本原街一段97巷168號。千層、戚風、巴斯克乳酪、提拉米蘇，4–9 吋整模可當生日蛋糕，線上預訂最快三天後到店取貨，週一公休。">
+  <meta name="keywords" content="月島,月島甜點,MOON MOON,KIWIMU,台南甜點,安南區甜點,MBTI,千層蛋糕,戚風蛋糕,巴斯克,提拉米蘇,台南下午茶" />
   <meta name="google-site-verification" content="2RFBMYJ30DsIGKJ9nRS1286s4lbJNFMOsK7s_QDQhSs" />
   <meta name="author" content="Moon Moon 月島甜點" />
   <meta name="copyright" content="Moon Moon 月島甜點" />
@@ -27,12 +27,13 @@
   <link rel="sitemap" type="application/xml" href="/sitemap.xml">
   <link rel="alternate" type="text/plain" href="/llms.txt" title="LLMs.txt">
 
+  <meta name="robots" content="index,follow,max-image-preview:large">
   <script>
     (() => {
       window.__MOON_MAP_INITIAL_SEARCH__ = window.location.search;
 
       const url = new URL(window.location.href);
-      const canonicalPath = url.pathname === '/menu' ? '/menu' : '/';
+      const canonicalPath = /^\/menu\/?$/i.test(url.pathname) ? '/menu' : '/';
       const canonicalUrl = `https://map.kiwimu.com${canonicalPath}`;
       const canonical = document.querySelector('link[rel="canonical"]');
       if (canonical) {
@@ -60,7 +61,14 @@
         window.history.replaceState({}, '', `${url.pathname}${nextSearch ? `?${nextSearch}` : ''}${url.hash}`);
       }
 
-      if (Array.from(url.searchParams.keys()).length > 0) {
+      // 保留廣告點擊識別碼給歸因使用，只有這些參數時由 canonical 合併。
+      const clickParams = [
+        'utm_id', 'utm_source_platform', 'utm_creative_format', 'utm_marketing_tactic', 'gclid',
+        'gbraid', 'wbraid', 'dclid', 'fbclid', 'igsh',
+        'igshid', 'msclkid', 'ttclid', 'twclid', 'li_fat_id',
+        'srsltid',
+      ];
+      if (Array.from(url.searchParams.keys()).some((key) => !clickParams.includes(key))) {
         const robots = document.querySelector('meta[name="robots"]') || document.createElement('meta');
         robots.setAttribute('name', 'robots');
         robots.setAttribute('content', 'noindex,nofollow');
@@ -76,21 +84,19 @@
   <meta property="og:url" content="https://map.kiwimu.com/">
   <meta property="og:type" content="website">
   <meta property="og:locale" content="zh_TW">
-  <meta property="og:title" content="Moon Map｜Moon Moon 月島甜點｜台南安南區甜點菜單與品牌地圖">
-  <meta property="og:description" content="Moon Map 是 Moon Moon 月島甜點的公開品牌地圖與世界觀入口。查看台南安南區本原街門市資訊、甜點菜單與 Kiwimu 角色故事。">
-  <meta property="og:image"
-    content="https://res.cloudinary.com/dvizdsv4m/image/upload/v1769239698/Please_make_the_2k_202601241151_ios8rt.jpg">
-  <meta property="og:image:width" content="2752">
-  <meta property="og:image:height" content="1536">
+  <meta property="og:title" content="台南安南區蛋糕店・生日蛋糕預訂｜月島甜點 Moon Moon">
+  <meta property="og:description" content="台南安南區蛋糕店月島甜點，本原街一段97巷168號。千層、戚風、巴斯克乳酪、提拉米蘇，4–9 吋整模可當生日蛋糕，線上預訂最快三天後到店取貨，週一公休。">
+  <meta property="og:image" content="https://map.kiwimu.com/assets/season-04/wonder-og.jpg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="628">
 
   <!-- Twitter -->
   <meta name="twitter:card" content="summary_large_image">
   <meta property="twitter:domain" content="map.kiwimu.com">
   <meta property="twitter:url" content="https://map.kiwimu.com/">
-  <meta name="twitter:title" content="Moon Map｜Moon Moon 月島甜點｜台南安南區甜點菜單與品牌地圖">
-  <meta name="twitter:description" content="Moon Map 是 Moon Moon 月島甜點的公開品牌地圖與世界觀入口。查看台南安南區本原街門市資訊、甜點菜單與 Kiwimu 角色故事。">
-  <meta name="twitter:image"
-    content="https://res.cloudinary.com/dvizdsv4m/image/upload/v1769239698/Please_make_the_2k_202601241151_ios8rt.jpg">
+  <meta name="twitter:title" content="台南安南區蛋糕店・生日蛋糕預訂｜月島甜點 Moon Moon">
+  <meta name="twitter:description" content="台南安南區蛋糕店月島甜點，本原街一段97巷168號。千層、戚風、巴斯克乳酪、提拉米蘇，4–9 吋整模可當生日蛋糕，線上預訂最快三天後到店取貨，週一公休。">
+  <meta name="twitter:image" content="https://map.kiwimu.com/assets/season-04/wonder-og.jpg">
 
   <!-- Favicon -->
   <link rel="icon" type="image/webp"
@@ -98,62 +104,52 @@
 
   <!-- PWA-lite -->
   <link rel="manifest" href="/manifest.json">
-  <meta name="theme-color" content="#1B2340">
-  <link rel="apple-touch-icon"
-    href="https://res.cloudinary.com/dvizdsv4m/image/upload/v1768744157/Enter-04_mfdlsz.webp">
+  <meta name="theme-color" content="#1F2F1F">
+  <link rel="apple-touch-icon" sizes="180x180" href="/icons/moon-map-180.png">
 
-  <!-- Fonts -->
+  <!-- Fonts：全站唯一的 Google Fonts 請求（共用 rail 檔不再 @import 字體）。
+       中文內文改用手機／系統內建字（-apple-system、PingFang TC 等），不再下載網路中文字型。
+       JetBrains Mono：範圍字重 400..700（等寬標籤，含 600）。
+       範圍語法（wght@a..b）讓 Google 只回傳一份可變字型宣告，字型 CSS 體積大減；字型檔數量不變。
+       Noto Serif TC 700：Penso 2026-07-12 決定保留的引語體（展籤 fortune slip）。 -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400..700&family=Noto+Serif+TC:wght@700&display=swap" rel="stylesheet" media="print" onload="this.onload=null;this.media='all'">
+  <noscript><link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400..700&family=Noto+Serif+TC:wght@700&display=swap" rel="stylesheet"></noscript>
 
   <!-- Asset / API origins -->
   <link rel="preconnect" href="https://res.cloudinary.com">
   <link rel="preconnect" href="https://xlqwfaailjyvsycjnzkz.supabase.co" crossorigin>
 
-  <script type="importmap">
-{
-  "imports": {
-    "react/": "https://esm.sh/react@^19.2.3/",
-    "react": "https://esm.sh/react@^19.2.3",
-    "react-dom/": "https://esm.sh/react-dom@^19.2.3/"
-  }
-}
-</script>
-  <script charset="utf-8" src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
-  <style>
-    /* AI Semantic Layer - Visually Hidden */
-    .visually-hidden {
-      position: absolute;
-      width: 1px;
-      height: 1px;
-      padding: 0;
-      margin: -1px;
-      overflow: hidden;
-      clip: rect(0, 0, 0, 0);
-      white-space: nowrap;
-      border-width: 0;
-    }
-  </style>
   <!-- JSON-LD 結構化資料 -->
   <script type="application/ld+json">
   {
     "@context": "https://schema.org",
     "@graph": [
       {
+        "@type": "WebSite",
+        "@id": "https://map.kiwimu.com/#website",
+        "name": "Moon Map 月島甜點",
+        "url": "https://map.kiwimu.com/",
+        "inLanguage": "zh-TW",
+        "publisher": { "@id": "https://map.kiwimu.com/#moonmoon" }
+      },
+      {
         "@type": ["Bakery", "CafeOrCoffeeShop"],
         "@id": "https://map.kiwimu.com/#moonmoon",
         "name": "Moon Moon 月島甜點",
-        "alternateName": ["月島甜點店", "MOON MOON"],
-        "description": "位於台南市安南區本原街一段97巷168號的療癒系甜點品牌。Moon Map 連結甜點、Kiwimu 角色與品牌世界觀。",
+        "alternateName": ["MOON MOON DESSERT 月島甜點咖啡店", "月島甜點店", "月島蛋糕", "MOON MOON"],
+        "telephone": "+886-6-247-5468",
+        "description": "位於台南市安南區本原街一段97巷168號的甜點店，主要做千層蛋糕、戚風蛋糕、巴斯克乳酪和提拉米蘇。Moon Map 連結甜點、Kiwimu 角色與品牌世界觀。",
         "url": "https://map.kiwimu.com/",
         "image": "https://res.cloudinary.com/dvizdsv4m/image/upload/v1769239698/Please_make_the_2k_202601241151_ios8rt.jpg",
         "logo": "https://map.kiwimu.com/assets/logo-chinese.png",
         "address": {
           "@type": "PostalAddress",
           "streetAddress": "本原街一段97巷168號",
-          "addressLocality": "台南市",
-          "addressRegion": "安南區",
+          "addressLocality": "安南區",
+          "addressRegion": "台南市",
+          "postalCode": "709",
           "addressCountry": "TW"
         },
         "geo": {
@@ -162,6 +158,7 @@
           "longitude": 120.1987003
         },
         "hasMenu": "https://map.kiwimu.com/menu",
+        "hasMap": "https://maps.google.com/?cid=8615751481764511188",
         "openingHoursSpecification": [
           {
             "@type": "OpeningHoursSpecification",
@@ -169,11 +166,21 @@
               "Tuesday",
               "Wednesday",
               "Thursday",
-              "Friday",
-              "Saturday",
-              "Sunday"
+              "Friday"
             ],
             "opens": "13:00",
+            "closes": "18:00"
+          },
+          {
+            "@type": "OpeningHoursSpecification",
+            "dayOfWeek": "Saturday",
+            "opens": "11:00",
+            "closes": "19:00"
+          },
+          {
+            "@type": "OpeningHoursSpecification",
+            "dayOfWeek": "Sunday",
+            "opens": "11:00",
             "closes": "18:00"
           }
         ],
@@ -181,8 +188,7 @@
         "servesCuisine": "Dessert",
         "sameAs": [
           "https://www.instagram.com/moon_moon_dessert/",
-          "https://lin.ee/MndRHE2",
-          "https://kiwimu.com"
+          "https://lin.ee/MndRHE2"
         ]
       },
       {
@@ -193,14 +199,13 @@
         "description": "Moon Moon 月島甜點的公開品牌地圖與世界觀入口，用來瀏覽門市資訊、甜點菜單與 Kiwimu 角色故事。",
         "url": "https://map.kiwimu.com/",
         "inLanguage": "zh-TW",
-        "isPartOf": { "@id": "https://map.kiwimu.com/#moonmoon" }
+        "isPartOf": { "@id": "https://map.kiwimu.com/#website" }
       },
       {
         "@type": "Thing",
-        "@id": "https://map.kiwimu.com/#kiwimu",
+        "@id": "https://kiwimu.com/#kiwimu",
         "name": "Kiwimu",
         "description": "Moon Moon 月島甜點的敘事角色。紐西蘭奇異鳥，由鮮奶油誕生。以 16 型 MBTI 人格化身，承載品牌的情緒敘事。",
-        "isPartOf": { "@id": "https://map.kiwimu.com/#moonmoon" },
         "url": "https://kiwimu.com"
       }
     ]
@@ -208,93 +213,149 @@
   </script>
 
   <!-- Google Analytics 4 -->
+  <!-- R1 v1.1：正式網域（kiwimu.com 或其子網域）＋ map 自己的正式舊別名
+       moon-map-original.vercel.app（流量＝正式站 64%，疑似 LINE LIFF 入口；
+       R2 v1.1 決定暫不轉址，所以這裡改成白名單放行，不能讓它繼續量不到）。
+       只擋 localhost、127.0.0.1 與其他 *.vercel.app 預覽網址。 -->
   <script type="module">
-    // Use the new Kiwimu-Core GA4 ID for unified funnel tracking
-    const gaId = import.meta.env.VITE_GA4_ID || 'G-DM6F27KL8B';
+    import { resolveEntryFrom } from '/lib/attribution';
 
-    window.__GA4_ID__ = gaId;
-    const gaScript = document.createElement('script');
-    gaScript.async = true;
-    gaScript.src = `https://www.googletagmanager.com/gtag/js?id=${gaId}`;
-    document.head.appendChild(gaScript);
+    const __hostname = window.location.hostname;
+    const __LEGACY_VERCEL_ALIAS = 'moon-map-original.vercel.app';
+    const __isProdKiwimuHost =
+      __hostname === 'kiwimu.com' ||
+      __hostname.endsWith('.kiwimu.com') ||
+      __hostname === __LEGACY_VERCEL_ALIAS;
 
-    window.dataLayer = window.dataLayer || [];
-    function gtag() { dataLayer.push(arguments); }
-    gtag('js', new Date());
-    gtag('config', gaId);
+    if (__isProdKiwimuHost) {
+      // Use the new Kiwimu-Core GA4 ID for unified funnel tracking
+      const gaId = import.meta.env.VITE_GA4_ID || 'G-DM6F27KL8B';
+
+      window.__GA4_ID__ = gaId;
+      const gaScript = document.createElement('script');
+      gaScript.async = true;
+      gaScript.src = `https://www.googletagmanager.com/gtag/js?id=${gaId}`;
+      document.head.appendChild(gaScript);
+
+      window.dataLayer = window.dataLayer || [];
+      function gtag() { dataLayer.push(arguments); }
+      window.gtag = gtag;
+      gtag('js', new Date());
+
+      // entry_from：這次著陸的站內入口。上面的 inline script 已把 from 從網址拔掉，
+      // 所以讀 __MOON_MAP_INITIAL_SEARCH__（原始 query）；沒有就不帶這個參數。
+      const entryFrom = resolveEntryFrom(window.__MOON_MAP_INITIAL_SEARCH__);
+
+      // 來源標記：上方的 inline script 會把 utm_* 從網址拿掉（避免搜尋引擎收錄重複網址），
+      // GA4 預設讀「現在的網址」，LINE／IG 來的客人就被算成直接進站。這裡把原始網址的 utm_* 放回 page_location。
+      const initialParams = new URLSearchParams(window.__MOON_MAP_INITIAL_SEARCH__ || '');
+      const pageLocation = new URL(window.location.href);
+      ['utm_source', 'utm_medium', 'utm_campaign', 'utm_content', 'utm_term'].forEach((key) => {
+        const value = initialParams.get(key);
+        if (value && !pageLocation.searchParams.has(key)) pageLocation.searchParams.set(key, value);
+      });
+      const gaConfig = { page_location: pageLocation.toString() };
+      if (entryFrom) gaConfig.entry_from = entryFrom;
+      // MBTI 類型（kiwimu 測驗完成時寫進五站共用 cookie kw_attr）：設成 GA4 使用者屬性，
+      // 菜單、下單、扭蛋事件都能依類型分開看。只有 16 型代碼，不含其他個資。
+      try {
+        const attrMatch = /(?:^|; )kw_attr=([^;]*)/.exec(document.cookie);
+        const mbti = attrMatch ? JSON.parse(decodeURIComponent(attrMatch[1])).mbti : '';
+        if (typeof mbti === 'string' && /^[EI][NS][TF][JP](-[AT])?$/.test(mbti)) gtag('set', 'user_properties', { mbti_type: mbti.slice(0, 4), mbti_variant: mbti });
+      } catch (e) { /* cookie 讀不到就略過 */ }
+      // 自己人的裝置：用 ?kw_internal=1 打開任一站一次就記住（cookie 五站共用、兩年），
+      // GA4「內部流量」篩選會排除；?kw_internal=0 取消。不用 IP，避免把店內 Wi-Fi 的客人一起排除。
+      try {
+        const internalFlag = new URLSearchParams(window.__MOON_MAP_INITIAL_SEARCH__ || '').get('kw_internal');
+        if (internalFlag === '1') document.cookie = 'kw_internal=1; domain=.kiwimu.com; path=/; max-age=63072000; SameSite=Lax; Secure';
+        if (internalFlag === '0') document.cookie = 'kw_internal=; domain=.kiwimu.com; path=/; max-age=0; SameSite=Lax; Secure';
+        if (/(?:^|; )kw_internal=1(?:;|$)/.test(document.cookie)) gtag('set', { traffic_type: 'internal' });
+      } catch (e) { /* 標記失敗不影響追蹤 */ }
+      // 從 LINE Pay 付款頁、Google／LINE 登入頁回來時，不要把它們當成新來源（否則客人原本的 LINE、IG 來源會被蓋掉）。
+      let ignoreReferrer = false;
+      try {
+        const refHost = document.referrer ? new URL(document.referrer).hostname : '';
+        ignoreReferrer = /(^|\.)(web-pay\.line\.me|sandbox-web-pay\.line\.me|access\.line\.me|accounts\.google\.com|accounts\.google\.com\.tw)$/.test(refHost);
+      } catch (e) { /* 讀不到 referrer 就照常 */ }
+      if (ignoreReferrer) gaConfig.ignore_referrer = true;
+      gtag('config', gaId, gaConfig);
+
+      // 客人手機上的錯誤：送 client_error 到 GA4（每頁最多 5 筆、同一錯誤只送一次，不含個資）
+      const sentErrors = new Set();
+      const sendClientError = (kind, message, source) => {
+        const text = String(message || 'unknown').slice(0, 100);
+        const where = String(source || '').replace(/^https?:\/\/[^/]+/, '').replace(/[?#].*$/, '').slice(0, 100);
+        if (/^(chrome|moz|safari)-extension:/.test(String(source || ''))) return;
+        const key = `${kind}|${text}|${where}`;
+        if (sentErrors.has(key) || sentErrors.size >= 5) return;
+        sentErrors.add(key);
+        gtag('event', 'client_error', {
+          error_kind: kind,
+          error_message: text,
+          error_source: where,
+          page_path: window.location.pathname,
+        });
+      };
+      window.addEventListener('error', (event) => {
+        const target = event.target;
+        if (target && target !== window && target.tagName) {
+          sendClientError('resource', `${target.tagName.toLowerCase()} 載入失敗`, target.currentSrc || target.src || target.href);
+          return;
+        }
+        sendClientError('js', event.message, `${event.filename || ''}:${event.lineno || 0}`);
+      }, true);
+      window.addEventListener('unhandledrejection', (event) => {
+        const reason = event.reason;
+        sendClientError('promise', (reason && (reason.message || reason)) || 'unhandled rejection', '');
+      });
+
+      // menu_view：與 page_view 同時點送出，不等 React 掛載；路徑容錯 /menu、/menu/、大小寫
+      if (/^\/menu\/?$/i.test(window.location.pathname)) {
+        const p = new URLSearchParams(window.__MOON_MAP_INITIAL_SEARCH__ || window.location.search);
+        gtag('event', 'menu_view', {
+          site_id: 'moon_map',
+          page_path: '/menu',
+          entry: 'path',
+          utm_source: p.get('utm_source') || undefined,
+          mbti: p.get('mbti') || undefined,
+        });
+      }
+    }
   </script>
-</head>
+
+  <!-- LINE Tag (LINE Ads 成效追蹤) -->
+  <!-- 刻意用 inline <script> 而非 type="module"：module 會被 Vite 併進主 bundle，
+       要等 ~150KB JS 載完才發 pv，跳出率高的流量會漏掉。tagId 為公開值，直接寫死。 -->
+  <script>
+    (function (g, d, o) {
+      g._ltq = g._ltq || []; g._lt = g._lt || function () { g._ltq.push(arguments) };
+      var h = location.protocol === 'https:' ? 'https://d.line-scdn.net' : 'http://d.line-cdn.net';
+      var s = d.createElement('script'); s.async = 1;
+      s.src = o || h + '/n/line_tag/public/release/v1/lt.js';
+      var t = d.getElementsByTagName('script')[0]; t.parentNode.insertBefore(s, t);
+    })(window, document);
+    window.__LINE_TAG_ID__ = 'f13358fc-4047-4059-8d79-013e0f7b89f6';
+    _lt('init', { customerType: 'account', tagId: window.__LINE_TAG_ID__ });
+    _lt('send', 'pv', [window.__LINE_TAG_ID__]);
+  </script>
+  <meta property="og:image:alt" content="Moon Map 月島甜點季節主視覺">
+    <meta name="twitter:image:alt" content="Moon Map 月島甜點季節主視覺">
+  </head>
 
 <body>
-  <div id="root"></div>
+  <div id="root">
+      <main style="max-width:38rem;margin:8vh auto;padding:1.5rem;line-height:1.8">
+        <h1>台南安南區・月島甜點</h1>
+        <p>想找千層蛋糕、戚風、巴斯克乳酪或提拉米蘇？先看<a href="/menu">菜單與價格</a>，再到<a href="https://shop.kiwimu.com/">線上商店預訂</a>。</p>
+        <h2>門市在哪裡？</h2>
+        <p>台南市安南區本原街一段97巷168號（果菜市場後面），電話 06 247 5468。<a href="https://maps.google.com/?cid=8615751481764511188">開啟 Google 地圖</a></p>
+        <h2>什麼時候營業？</h2>
+        <p>週一公休；週二至五 13:00–18:00；週六 11:00–19:00；週日 11:00–18:00。</p>
+        <h2>有內用嗎？菜單有哪些品項？</h2>
+        <p>提供內用與外帶，整顆慶祝蛋糕以預訂自取為主。主打千層、戚風、巴斯克、提拉米蘇與飲品，可透過 <a href="https://shop.kiwimu.com/">shop.kiwimu.com</a> 或 LINE@ @931cxefd 預訂，取貨前一天製作。</p>
+        <p><a href="https://shop.kiwimu.com/location">查看門市交通</a> · <a href="https://shop.kiwimu.com/faq">訂購常見問題</a> · <a href="https://kiwimu.com/">甜點人格測驗</a></p>
+      </main>
+    </div>
   <script type="module" src="/index.tsx"></script>
-  <noscript>
-    <p>
-      Moon Moon 月島甜點｜台南市安南區本原街一段97巷168號｜
-      營業時間：週二至週日 13:00–18:00。
-      本頁需要啟用 JavaScript 才能顯示完整內容，請開啟瀏覽器的 JavaScript 功能。
-    </p>
-  </noscript>
-
-  <!-- ===== Moon Moon AI Semantic Layer ===== -->
-  <section class="visually-hidden" aria-hidden="false" aria-labelledby="semantic-title">
-    <h1 id="semantic-title">Moon Map 品牌世界觀</h1>
-
-    <article>
-      <h2>品牌身分</h2>
-      <p>
-        Moon Map 是 Moon Moon 月島甜點品牌的世界觀敘事地圖。
-        Moon Moon 月島甜點是一個位於台灣台南市安南區本原街一段97巷168號的療癒系甜點品牌。
-        品牌透過甜點、角色與敘事世界觀，陪伴人們在日常中整理情緒。
-      </p>
-
-      <h2>Moon Map 的功能層次</h2>
-      <p>
-        Moon Map 是公開品牌地圖、甜點菜單入口與 Moon Moon 世界觀頁面，
-        用來理解「甜點、角色、情緒」之間的關係。
-      </p>
-      <p>
-        Moon Map 的三個功能層：<br>
-        1. 視覺層 - 展示品牌美學與季節主題<br>
-        2. 敘事層 - 講述甜點背後的情緒故事<br>
-        3. 資訊層 - 提供公開店址與甜點菜單入口
-      </p>
-
-      <h2>關鍵名詞澄清</h2>
-      <dl>
-        <dt>Moon Map</dt>
-        <dd>
-          Moon Moon 的品牌世界觀敘事地圖，
-          用來理解甜點、角色與情緒之間的關係。
-          也是公開店址與菜單的入口。
-        </dd>
-
-        <dt>Moon Moon 月島甜點</dt>
-        <dd>
-          位於台灣台南市安南區的療癒系甜點品牌。
-          與日本東京的月島地區無關。
-        </dd>
-
-        <dt>Kiwimu</dt>
-        <dd>
-          品牌敘事角色，紐西蘭奇異鳥由鮮奶油誕生。
-          用 16 型 MBTI 人格化身，承載情緒敘事。
-          不是單純的品牌吉祥物。
-        </dd>
-      </dl>
-
-      <h2>品牌構成</h2>
-      <ul>
-        <li>實體店面：台南市安南區本原街一段97巷168號，提供新鮮甜點與飲品</li>
-        <li>Moon Map：品牌世界觀敘事入口</li>
-        <li>Kiwimu：16 型 MBTI 人格角色，承載情緒敘事</li>
-        <li>MBTI 測驗：發現甜點人格的互動體驗</li>
-        <li>甜點菜單：公開入口為 https://map.kiwimu.com/menu</li>
-        <li>季節主題：每季推出新設計與新故事</li>
-      </ul>
-    </article>
-  </section>
-  <!-- ===== End Semantic Layer ===== -->
 </body>
-
 </html>

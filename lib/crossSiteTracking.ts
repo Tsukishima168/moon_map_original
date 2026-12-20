@@ -70,6 +70,26 @@ export function getUtmParamsFromUrl(input?: string): UtmParams {
   }
 }
 
+// GA4 會把事件裡名為 source／medium／campaign／campaign_id／term／content 的參數當成「流量來源」，
+// 一送出就把客人原本的來源（LINE、IG…）改成 hub、gacha 這類站內名稱（2026-12-18 追蹤審查）。
+// 所以送出前一律改名成 trigger_*。kiwimu 的 utils/analytics.ts 用同一套對照。
+const RESERVED_TRAFFIC_KEYS: Record<string, string> = {
+  source: 'trigger_source',
+  medium: 'trigger_medium',
+  campaign: 'trigger_campaign',
+  campaign_id: 'trigger_campaign_id',
+  term: 'trigger_term',
+  content: 'trigger_content',
+};
+
+export function safeGaParams<T extends Record<string, any>>(params: T = {} as T): Record<string, any> {
+  const safe: Record<string, any> = {};
+  Object.entries(params || {}).forEach(([key, value]) => {
+    safe[RESERVED_TRAFFIC_KEYS[key] ?? key] = value;
+  });
+  return safe;
+}
+
 export function trackEvent(eventName: string, params: Record<string, any> = {}) {
   if (typeof window === 'undefined' || typeof (window as any).gtag === 'undefined') {
     return;
@@ -77,7 +97,7 @@ export function trackEvent(eventName: string, params: Record<string, any> = {}) 
 
   (window as any).gtag('event', eventName, {
     site_id: SITE_ID,
-    ...params,
+    ...safeGaParams(params),
   });
 }
 
@@ -118,7 +138,39 @@ export function buildUtmUrl(
   return url.toString();
 }
 
-export function trackOutboundClick(url: string, label: string, extra?: Record<string, any>) {
+// R3: 站內跨站連結（指向其他 *.kiwimu.com 站）不用 utm_*，改用單一參數
+// from=<來源站>_<位置>（只小寫英數與底線）。
+const FROM_PARAM_PATTERN = /^[a-z0-9_]+$/;
+
+export function buildFromUrl(
+  baseUrl: string,
+  from: string,
+  additionalParams?: Record<string, string>
+): string {
+  const url = new URL(baseUrl);
+
+  if (FROM_PARAM_PATTERN.test(from)) {
+    url.searchParams.set('from', from);
+  }
+
+  if (additionalParams) {
+    Object.entries(additionalParams).forEach(([key, value]) => {
+      url.searchParams.set(key, value);
+    });
+  }
+
+  return url.toString();
+}
+
+export function trackOutboundClick(
+  url: string,
+  linkName: string,
+  options?: {
+    entrySurface?: string;
+    destinationType?: string;
+    extra?: Record<string, any>;
+  }
+) {
   let targetSite = 'external';
   try {
     const host = new URL(url).hostname;
@@ -128,13 +180,17 @@ export function trackOutboundClick(url: string, label: string, extra?: Record<st
   }
 
   const utmParams = compactUtmParams(getUtmParamsFromUrl(url));
+  const destinationType = options?.destinationType || (targetSite === 'external' ? 'external' : 'internal');
 
   trackEvent('outbound_click', {
     source_site: SITE_ID,
     target_site: targetSite,
-    label,
+    link_name: linkName,
+    entry_surface: options?.entrySurface,
+    destination_type: destinationType,
     url,
     ...utmParams,
-    ...(extra || {}),
+    ...(options?.extra || {}),
+    transport_type: 'beacon',
   });
 }

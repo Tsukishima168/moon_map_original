@@ -15,7 +15,7 @@ jobs:
       - name: Setup Node
         uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version-file: .nvmrc
           cache: npm
 
       - name: Install dependencies
@@ -24,5 +24,11 @@ jobs:
       - name: Type check
         run: npx tsc --noEmit
 
+      - name: Tests
+        run: npm test
+
       - name: Build
-        run: npm run build
+        run: npm run vercel-build
+
+      - name: Check /menu output
+        run: node scripts/check-vercel-output.mjs

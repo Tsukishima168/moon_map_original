@@ -14,6 +14,7 @@
 import { build } from 'esbuild'
 import {
   mkdirSync,
+  readFileSync,
   writeFileSync,
   rmSync,
   readdirSync,
@@ -21,6 +22,7 @@ import {
 } from 'node:fs'
 import { join } from 'node:path'
 import { execSync } from 'node:child_process'
+import { buildFallbackMenu, fetchMenuPayload, fillMenuText, renderMenuShell } from './static-pages.mjs'
 
 // ── 1. Vite 前端 build ──────────────────────────────────────────────────────
 console.log('▶ Building frontend (vite)...')
@@ -35,6 +37,41 @@ mkdirSync(`${OUT}/functions`, { recursive: true })
 // ── 3. 複製靜態檔案 ──────────────────────────────────────────────────────────
 cpSync('dist', `${OUT}/static`, { recursive: true })
 console.log('✓ Static assets copied')
+
+const menuPayload = await fetchMenuPayload()
+
+// 備用菜單：抓得到正式菜單就更新，抓不到就沿用 repo 內的 public/menu.json，不讓 build 失敗
+const committedMenu = JSON.parse(readFileSync('public/menu.json', 'utf8'))
+const liveMenu = buildFallbackMenu(menuPayload, committedMenu)
+if (liveMenu) {
+  writeFileSync(`${OUT}/static/menu.json`, JSON.stringify(liveMenu, null, 4))
+  console.log('✓ menu.json refreshed from live menu')
+} else {
+  console.warn('⚠ 讀不到正式菜單，menu.json 沿用 repo 內的版本')
+}
+
+// /menu：Prerender Function（ISR）。每小時依正式菜單重產，第一次產好之前先送建置時的版本（fallback）。
+const menuShell = renderMenuShell(readFileSync(`${OUT}/static/index.html`, 'utf8'))
+await build({
+  entryPoints: ['scripts/menu-page.mjs'],
+  bundle: true,
+  platform: 'node',
+  target: 'node24',
+  format: 'cjs',
+  define: { __MENU_SHELL__: JSON.stringify(menuShell) },
+  outfile: `${OUT}/functions/menu.func/index.cjs`,
+})
+writeFileSync(
+  `${OUT}/functions/menu.func/.vc-config.json`,
+  JSON.stringify({ runtime: 'nodejs24.x', handler: 'index.cjs', launcherType: 'Nodejs', shouldAddHelpers: true })
+)
+// allowQuery 空陣列：?from=、?mbti= 等參數共用同一份快取（參數由瀏覽器端的 App 讀網址處理）
+writeFileSync(
+  `${OUT}/functions/menu.prerender-config.json`,
+  JSON.stringify({ expiration: 3600, fallback: 'menu.prerender-fallback.html', allowQuery: [] })
+)
+writeFileSync(`${OUT}/functions/menu.prerender-fallback.html`, fillMenuText(menuShell, menuPayload))
+console.log('✓ /menu prerender function generated')
 
 // ── 4. 掃描 API entry points（遞迴，排除 _ 前綴檔案與目錄）──────────────────
 function scanApiEntries(dir, prefix = '') {
@@ -70,7 +107,7 @@ await Promise.all(
       // packages: 'external' 移除：Build Output API 的 .func 目錄沒有 node_modules，
       // 必須把 npm 套件（@supabase/supabase-js 等）一起打進 bundle
       platform: 'node',
-      target: 'node20',
+      target: 'node24',
       format: 'cjs',          // CommonJS format
       outfile: join(funcDir, 'index.cjs'), // .cjs 明確告訴 Node 用 CJS，不受 package.json "type":"module" 影響
     })
@@ -78,7 +115,7 @@ await Promise.all(
     writeFileSync(
       join(funcDir, '.vc-config.json'),
       JSON.stringify({
-        runtime: 'nodejs20.x',
+        runtime: 'nodejs24.x',
         handler: 'index.cjs',  // 對應上面的 .cjs 檔名
         launcherType: 'Nodejs',
         shouldAddHelpers: true,
@@ -90,15 +127,24 @@ await Promise.all(
 )
 
 // ── 6. 輸出 Vercel routing config ───────────────────────────────────────────
+// Vite（rolldown）的 hash 檔名：<name>-<8 碼 base64url>.<ext>，例如 index-C8u_ucvv.js。
+// immutable 只能給「內容變了檔名就會變」的檔；public/assets 底下的檔（season-04/*、logo-chinese.*
+// 等）檔名不帶 hash，換圖不改檔名，不能套 immutable，否則客人最久一年看不到新圖。
+// ⚠ 所以 public/assets 的檔名尾段不要剛好變成 8 碼（-AbCdEfGh.png 這種）：會被這條規則誤判成 hash 檔。
+//   （目前 logo-chinese.*、*-desktop.* 的尾段是 7 碼，差一碼。）
+const HASHED_ASSET_SRC = '^/assets/[^/]+-[A-Za-z0-9_-]{8}\\.[A-Za-z0-9]+$'
+
 writeFileSync(
   `${OUT}/config.json`,
   JSON.stringify(
     {
       version: 3,
       routes: [
-        // 靜態資源：immutable cache
+        // hash 靜態檔：immutable cache。
+        // 放在 handle:'filesystem' 之前——該 phase 之後的規則只在 filesystem 沒命中時才檢查，
+        // 放後面就看不到已存在的檔案了。
         {
-          src: '/assets/(.*)',
+          src: HASHED_ASSET_SRC,
           headers: { 'Cache-Control': 'public, max-age=31536000, immutable' },
           continue: true,
         },
@@ -107,9 +153,13 @@ writeFileSync(
           src: `/api/${route}`,
           dest: `/api/${route}`,
         })),
-        // SPA fallback
+        // SPA fallback：排除 /assets/ 開頭的路徑——缺檔的 /assets/* 要回 404，
+        // 不能回 index.html（HTML 被當成 JS／圖片，還可能被快取）。
+        // /assets/ 底下沒有任何前端路由（SPA 路徑只有 / 與 /menu）。
         { handle: 'filesystem' },
-        { src: '/(.*)', dest: '/index.html' },
+        // /menu 有自己的 HTML（上面的 Prerender Function），要排在 SPA fallback 之前
+        { src: '^/menu/?$', dest: '/menu' },
+        { src: '^/(?!assets/).*$', dest: '/index.html' },
       ],
     },
     null,
