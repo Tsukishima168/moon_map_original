@@ -3982,7 +3982,7 @@ const App = () => {
       {
         showCheckoutConfirm && (
           <div className="modal-overlay" onClick={closeCheckoutForm} style={{ zIndex: 3000 }}>
-            <div className="modal-card" onClick={e => e.stopPropagation()} style={{ maxWidth: '500px', zIndex: 3001 }}>
+            <div className="modal-card" onClick={e => e.stopPropagation()} style={{ maxWidth: '500px', zIndex: 3001, background: '#fff' }}>
               <div className="modal-header" style={{ background: CONFIG.BRAND_COLORS.forestGold }}>
                 <h3 className="font-mono" style={{ margin: 0 }}>訂購確認 Check Order</h3>
                 <button type="button" aria-label="關閉視窗" className="close-btn" onClick={closeCheckoutForm}>×</button>
@@ -4219,7 +4219,7 @@ const App = () => {
       {
         showDesktopOrderSuccess && (
           <div className="modal-overlay" onClick={() => setShowDesktopOrderSuccess(false)} style={{ zIndex: 3000 }}>
-            <div className="modal-card" onClick={e => e.stopPropagation()} style={{ maxWidth: '500px', zIndex: 3001 }}>
+            <div className="modal-card" onClick={e => e.stopPropagation()} style={{ maxWidth: '500px', zIndex: 3001, background: '#fff' }}>
               <div className="modal-header" style={{ background: CONFIG.BRAND_COLORS.forestGold }}>
                 <h3 className="font-mono" style={{ margin: 0 }}>{orderUnconfirmed ? '📨 訂單已送出・待門市確認' : '✅ 訂單已建立 Order Confirmed'}</h3>
                 <button type="button" aria-label="關閉視窗" className="close-btn" onClick={() => setShowDesktopOrderSuccess(false)}>×</button>
