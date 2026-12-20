@@ -36,7 +36,7 @@ export const MENU_FAQS = [
   },
   {
     question: '可以預訂整顆蛋糕嗎？',
-    answer: '可以，請透過 shop.kiwimu.com 線上預訂或加入 LINE@ @931cxefd 訂購，最快三天後到店取貨，取貨前一天製作。',
+    answer: '可以，請透過 shop.kiwimu.com 線上預訂或加入 LINE@ @kiwimu 訂購，最快三天後到店取貨，取貨前一天製作。',
   },
 ]
 
@@ -138,7 +138,7 @@ export function renderMenuText(payload) {
 <li>營業時間：${STORE_HOURS}</li>
 <li>預訂：線上預訂最快三天後到店取貨，公休日與滿單日除外。</li>
 <li><a href="https://shop.kiwimu.com/">線上預訂</a> · <a href="https://shop.kiwimu.com/shipping">取貨與配送</a></li>
-<li>詢問：<a href="${LINE_URL}">LINE 官方帳號 @931cxefd</a></li>
+<li>詢問：<a href="${LINE_URL}">LINE 官方帳號 @kiwimu</a></li>
 </ul>
 ${sections.join('\n')}
 <section aria-label="常見問題"><h2>月島甜點常見問題</h2><dl>${faqItems}</dl></section>

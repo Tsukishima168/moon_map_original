@@ -1576,7 +1576,7 @@ const App = () => {
 
       // 8. Redirect
       const encodedMsg = encodeURIComponent(msg);
-      const lineUrl = `https://line.me/R/oaMessage/@931cxefd/?text=${encodedMsg}`;
+      const lineUrl = `https://line.me/R/oaMessage/%40kiwimu/?${encodedMsg}`;
 
       setShowCheckoutConfirm(false);
       clearCart();
