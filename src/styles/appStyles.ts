@@ -267,7 +267,11 @@ export const APP_STYLES = `
           z-index: 1000;
           display: flex; justify-content: center; align-items: center;
           padding: 20px;
-          animation: fadeIn 0.3s ease;
+          /* 只淡入背景遮罩；不要動整層 opacity，否則裡面的卡片會跟著半透明、透出後方菜單。 */
+          animation: modalOverlayFadeIn 0.3s ease;
+        }
+        @keyframes modalOverlayFadeIn {
+          from { background-color: rgba(0, 0, 0, 0); backdrop-filter: blur(0); -webkit-backdrop-filter: blur(0); }
         }
         .modal-card {
           background: rgba(255, 255, 255, 0.9);
