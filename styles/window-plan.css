@@ -654,7 +654,7 @@ body {
    素材 pause-desktop（2200×1825）烤有「Kiwimu©」字標（y≈90–190）與「PAUSE」大字（y≈1500–1790），
    Kiwimu 本體 x≈920–1445、y≈700–1335，臉部 x≈1030–1295、y≈860–1020。
    ≥520：兩欄，圖片欄以「高度的 170%」置放（可見原圖 y≈333–1407，不含兩處烤字、含整隻 Kiwimu）；
-   <520：上下堆疊，改用 pause-mobile 直式圖（aspect 1.3:1，object-position 50% 91%）。 */
+   <520：上下堆疊，改用 pause-mobile 直式圖（aspect 2:1，object-position 50% 76%）。 */
 .season04-menu-header {
   position: relative;
   display: grid;
@@ -686,7 +686,7 @@ body {
 .season04-menu-art img {
   max-width: none;
   object-fit: cover;
-  object-position: 50% 91%;
+  object-position: 50% 76%;
 }
 
 .season04-menu-art::after {
@@ -738,7 +738,9 @@ body {
   line-height: 1.8;
 }
 
-.season04-menu-copy > a {
+.menu-entry-actions button {
+  border: 0;
+  cursor: pointer;
   display: inline-flex;
   align-items: center;
   min-height: 44px;
@@ -1036,3 +1038,57 @@ body {
     animation: none;
   }
 }
+
+/* 逛月島與直接購買各自保留入口，窄螢幕的更多按鈕使用圖示和讀屏名稱。 */
+@media (max-width: 640px) {
+  aside.ku-universe-rail .ku-universe-rail__nav {
+    grid-template-columns: 1fr .85fr 1fr 1fr minmax(80px, 1fr);
+  }
+  aside.ku-universe-rail .ku-universe-rail__nav > :is(a, button) {
+    padding-inline: 2px;
+  }
+}
+@media (max-width: 439px) {
+  aside.ku-universe-rail .ku-universe-rail__nav {
+    grid-template-columns: 1fr .85fr 1fr 1fr 44px;
+  }
+  aside.ku-universe-rail .ku-more-label { display: none; }
+}
+
+.menu-entry-actions, .menu-shortcuts { display: flex; align-items: center; gap: 10px; }
+.menu-entry-actions a { color: var(--window-cream); padding: 10px; min-height: 44px; }
+.menu-shortcuts {
+  position: sticky;
+  top: 0;
+  z-index: 4;
+  padding: 6px 0;
+  margin-bottom: 14px;
+  overflow-x: auto;
+  background: var(--window-cream);
+}
+.menu-shortcuts button {
+  flex-shrink: 0;
+  min-height: 44px;
+  border-radius: 22px;
+  border: 1px solid var(--window-forest-deep);
+  color: var(--window-forest-deep);
+  background: transparent;
+  padding: 7px 14px;
+  cursor: pointer;
+}
+.menu-shortcuts button:is(:hover,:focus-visible) { color: var(--window-cream); background: var(--window-forest-deep); }
+.season04-menu-page .menu-category-toggle { scroll-margin-top: 78px; }
+@media (max-width: 519px) {
+  .season04-menu-header { margin-bottom: 10px; }
+  .season04-menu-art { aspect-ratio: 2 / 1; }
+  .season04-menu-copy { padding: 16px; gap: 10px; }
+  .season04-menu-header h1 { margin-top: 3px; }
+  .season04-menu-header p { margin-top: 6px; }
+}
+
+.season04-menu-page .menu-photo-unavailable {
+  display: grid;
+  place-items: center;
+  color: var(--window-forest-deep);
+}
+.season04-menu-page .menu-photo-unavailable::before { content: '商品照片暫時無法顯示'; }

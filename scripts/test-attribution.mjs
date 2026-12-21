@@ -66,3 +66,10 @@ assert.equal(vm.runInNewContext(getUTMCode, context).utm_source, null);
 context.sessionStorage.getItem = () => { throw new Error('Storage unavailable'); };
 assert.equal(vm.runInNewContext(getUTMCode, context).utm_source, null);
 console.log('Map attribution: menu paths, production guard, initial source, reload and unavailable storage passed.');
+
+for (const [source, medium, expected] of [['menu_board', 'qr', 1], ['menu_board', 'social', 0], ['ig', 'qr', 0]]) {
+  const window = { location: { hostname: 'map.kiwimu.com', pathname: '/menu', search: '' },
+    __MOON_MAP_INITIAL_SEARCH__: `?utm_source=${source}&utm_medium=${medium}`, dataLayer: [] }
+  runGA(window)
+  assert.equal(window.dataLayer.filter(call => call[1] === 'entrance_scan').length, expected)
+}

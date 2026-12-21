@@ -769,16 +769,12 @@ const App = () => {
   const [showFortuneModal, setShowFortuneModal] = useState(false);
   const [currentFortune, setCurrentFortune] = useState<{ level: string; text: string } | null>(null);
 
-  // 計算最小可選日期（預設三天前，並與後台 reservation_rules.min_advance_days 同步）
+  const leadDays = getEffectiveMinAdvanceDays(pickupSettings.reservationRules);
+  const pickupHint = leadDays > 0 ? `預訂請提前 ${leadDays} 天，實際日期以日曆為準` : '可取貨日期以日曆為準';
   const getMinPickupDate = () => {
     const today = new Date();
     today.setHours(0, 0, 0, 0);
-    const minAdvanceDays = getEffectiveMinAdvanceDays(pickupSettings.reservationRules);
-    if (minAdvanceDays === 3) {
-      today.setDate(today.getDate() + 3);
-    } else {
-      today.setDate(today.getDate() + minAdvanceDays);
-    }
+    today.setDate(today.getDate() + leadDays);
     return today;
   };
 
@@ -1066,6 +1062,23 @@ const App = () => {
   // Collapsible state: Set containing IDs of collapsed categories.  
   // Default: all collapsed (empty means show, so we initialize with all category IDs)
   const [collapsedCategories, setCollapsedCategories] = useState<Set<string>>(new Set());
+
+  const categoryLabels: Record<string, string> = {
+    tiramisu: '提拉米蘇', basque: '巴斯克', chiffon: '戚風', mille_crepe: '千層', pudding: '單點', drinks: '飲品',
+  };
+  const jumpToCategory = (id: string) => {
+    setCollapsedCategories(previous => {
+      const next = new Set(previous);
+      next.delete(id);
+      return next;
+    });
+    requestAnimationFrame(() => {
+      const target = document.getElementById('menu-category-' + id);
+      target?.focus({ preventScroll: true });
+      target?.scrollIntoView({ block: 'start' });
+    });
+    track('menu_category_jump', { category_id: id });
+  };
 
   const toggleCategory = (catId: string) => {
     setCollapsedCategories(prev => {
@@ -2159,6 +2172,8 @@ const App = () => {
           <div className="menu-category" key={cat.id} style={{ marginBottom: '20px', borderBottom: '1px solid #eee', paddingBottom: '20px' }}>
             <div
               className="menu-category-toggle"
+              id={onlyMenuView ? `menu-category-${cat.id}` : undefined}
+              aria-expanded={!isCollapsed}
               onClick={() => toggleCategory(cat.id)}
               role="button"
               tabIndex={0}
@@ -2257,7 +2272,16 @@ const App = () => {
                             loading="lazy"
                             decoding="async"
                             style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
-                            onError={(e) => { e.currentTarget.parentElement!.style.display = 'none'; }}
+                            onError={(e) => {
+                              // Keep the reserved space to avoid moving category anchors during lazy loading.
+                              const box = e.currentTarget.parentElement!;
+                              if (onlyMenuView) {
+                                e.currentTarget.style.display = 'none';
+                                box.classList.add('menu-photo-unavailable');
+                              } else {
+                                box.style.display = 'none';
+                              }
+                            }}
                           />
                         </div>
                       )}
@@ -2355,7 +2379,17 @@ const App = () => {
             padding: '20px',
             paddingBottom: '120px'
           }}>
-            <MenuPageHeader />
+            <MenuPageHeader pickupHint={pickupHint}
+              onBrowse={menuCategories.length ? () => jumpToCategory(menuCategories[0].id) : undefined} />
+            {menuCategories.length > 0 && (
+              <nav className="menu-shortcuts" aria-label="甜點分類">
+                {menuCategories.map(cat => (
+                  <button type="button" key={cat.id} onClick={() => jumpToCategory(cat.id)}>
+                    {categoryLabels[cat.id] ?? cat.title.split('/')[0]}
+                  </button>
+                ))}
+              </nav>
+            )}
 
             {/* Loading 狀態 */}
             {loadingMenu && (
@@ -4142,7 +4176,7 @@ const App = () => {
                   {checkoutFieldErrors.date && <p role="alert" style={CHECKOUT_FIELD_ERROR_STYLE}>{checkoutFieldErrors.date}</p>}
                   <p style={{ fontSize: '0.8rem', color: CONFIG.BRAND_COLORS.grayText, marginTop: '5px' }}>
                     *請選擇您要來店取貨的日期<br />
-                    最快取貨日期：三天後 | 灰色為滿單或公休日<br />
+                    {pickupHint}。灰色為滿單或公休日。<br />
                     營業時間：{CONFIG.LINKS.hours_text}
                   </p>
                 </div>
@@ -4931,7 +4965,7 @@ const App = () => {
                 alignItems: 'center',
                 gap: '5px'
               }}>
-                傳送預訂
+                查看清單
               </button>
             </div>
           </div>

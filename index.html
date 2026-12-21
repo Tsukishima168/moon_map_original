@@ -8,7 +8,7 @@
   <!-- Primary Meta Tags -->
   <title>台南安南區蛋糕店・生日蛋糕預訂｜月島甜點 Moon Moon</title>
   <meta name="title" content="台南安南區蛋糕店・生日蛋糕預訂｜月島甜點 Moon Moon" />
-  <meta name="description" content="台南安南區蛋糕店月島甜點，本原街一段97巷168號。千層、戚風、巴斯克乳酪、提拉米蘇，4–9 吋整模可當生日蛋糕，線上預訂最快三天後到店取貨，週一公休。">
+  <meta name="description" content="台南安南區蛋糕店月島甜點，本原街一段97巷168號。千層、戚風、巴斯克乳酪、提拉米蘇，4–9 吋整模可當生日蛋糕，線上預訂取貨日以預訂日曆為準，週一公休。">
   <meta name="keywords" content="月島,月島甜點,MOON MOON,KIWIMU,台南甜點,安南區甜點,MBTI,千層蛋糕,戚風蛋糕,巴斯克,提拉米蘇,台南下午茶" />
   <meta name="google-site-verification" content="2RFBMYJ30DsIGKJ9nRS1286s4lbJNFMOsK7s_QDQhSs" />
   <meta name="author" content="Moon Moon 月島甜點" />
@@ -85,7 +85,7 @@
   <meta property="og:type" content="website">
   <meta property="og:locale" content="zh_TW">
   <meta property="og:title" content="台南安南區蛋糕店・生日蛋糕預訂｜月島甜點 Moon Moon">
-  <meta property="og:description" content="台南安南區蛋糕店月島甜點，本原街一段97巷168號。千層、戚風、巴斯克乳酪、提拉米蘇，4–9 吋整模可當生日蛋糕，線上預訂最快三天後到店取貨，週一公休。">
+  <meta property="og:description" content="台南安南區蛋糕店月島甜點，本原街一段97巷168號。千層、戚風、巴斯克乳酪、提拉米蘇，4–9 吋整模可當生日蛋糕，線上預訂取貨日以預訂日曆為準，週一公休。">
   <meta property="og:image" content="https://map.kiwimu.com/assets/season-04/wonder-og.jpg">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="628">
@@ -95,7 +95,7 @@
   <meta property="twitter:domain" content="map.kiwimu.com">
   <meta property="twitter:url" content="https://map.kiwimu.com/">
   <meta name="twitter:title" content="台南安南區蛋糕店・生日蛋糕預訂｜月島甜點 Moon Moon">
-  <meta name="twitter:description" content="台南安南區蛋糕店月島甜點，本原街一段97巷168號。千層、戚風、巴斯克乳酪、提拉米蘇，4–9 吋整模可當生日蛋糕，線上預訂最快三天後到店取貨，週一公休。">
+  <meta name="twitter:description" content="台南安南區蛋糕店月島甜點，本原街一段97巷168號。千層、戚風、巴斯克乳酪、提拉米蘇，4–9 吋整模可當生日蛋糕，線上預訂取貨日以預訂日曆為準，週一公休。">
   <meta name="twitter:image" content="https://map.kiwimu.com/assets/season-04/wonder-og.jpg">
 
   <!-- Favicon -->
@@ -312,6 +312,12 @@
       // menu_view：與 page_view 同時點送出，不等 React 掛載；路徑容錯 /menu、/menu/、大小寫
       if (/^\/menu\/?$/i.test(window.location.pathname)) {
         const p = new URLSearchParams(window.__MOON_MAP_INITIAL_SEARCH__ || window.location.search);
+        if (p.get('utm_source') === 'menu_board' && p.get('utm_medium') === 'qr') {
+          gtag('event', 'entrance_scan', {
+            site_id: 'moon_map', entrance_source: 'menu_board', entrance_medium: 'qr',
+            entrance_campaign: p.get('utm_campaign') || undefined,
+          });
+        }
         gtag('event', 'menu_view', {
           site_id: 'moon_map',
           page_path: '/menu',

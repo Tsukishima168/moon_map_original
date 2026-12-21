@@ -29,9 +29,13 @@ const read = (path) => readFileSync(new URL(path, import.meta.url), 'utf8')
 assert.ok(read('../index.tsx').includes(`document.title = '${MENU_TITLE}'`))
 assert.ok(read('../src/config/site.ts').includes(`address_text: "${STORE_ADDRESS}"`))
 assert.ok(read('../src/config/site.ts').includes(`hours_text: "${STORE_HOURS}"`))
-// 文字寫「最快三天後」，要跟日曆實際開放的天數一致
-assert.ok(read('../index.tsx').includes('today.setDate(today.getDate() + 3)') && shell.includes('最快三天後'))
-assert.ok(read('../src/components/MenuPageHeader.tsx').includes('最快三天後'))
+// 靜態快照不承諾固定天數，頁首和日曆使用同一份營業設定。
+const menuApp = read('../index.tsx')
+assert.ok(shell.includes('取貨日以預訂日曆為準') && !shell.includes('最快三天後'))
+assert.ok(menuApp.includes('getEffectiveMinAdvanceDays(pickupSettings.reservationRules)'))
+assert.ok(menuApp.includes('today.setDate(today.getDate() + leadDays)'))
+assert.ok(menuApp.includes('<MenuPageHeader pickupHint={pickupHint}'))
+assert.ok(read('../src/components/MenuPageHeader.tsx').includes('{pickupHint}'))
 
 // 文字版菜單：每個品項與價格都在，季節品有標示，飲品不寫價格，文字有跳脫
 const livePayload = { success: true, fallback: false, data: structuredClone(committed) }

@@ -36,11 +36,11 @@ export const MENU_FAQS = [
   },
   {
     question: '可以預訂整顆蛋糕嗎？',
-    answer: '可以，請透過 shop.kiwimu.com 線上預訂或加入 LINE@ @kiwimu 訂購，最快三天後到店取貨，取貨前一天製作。',
+    answer: '可以，請透過 shop.kiwimu.com 線上預訂或加入 LINE@ @kiwimu 訂購，取貨日以預訂日曆為準，取貨前一天製作。',
   },
 ]
 
-const MENU_DESCRIPTION = `月島甜點菜單與價格：千層蛋糕、戚風蛋糕、巴斯克乳酪、提拉米蘇的品項、尺寸與售價。${STORE_ADDRESS}，線上預訂最快三天後到店取貨。`
+const MENU_DESCRIPTION = `月島甜點菜單與價格：千層蛋糕、戚風蛋糕、巴斯克乳酪、提拉米蘇的品項、尺寸與售價。${STORE_ADDRESS}，線上預訂取貨日以預訂日曆為準。`
 
 // 搜尋的人用的是品類名稱；資料庫的分類標題是「時間的切片 / Mille Crepe」這種文案
 const CATEGORY_NAMES = {
@@ -136,7 +136,7 @@ export function renderMenuText(payload) {
 <li>地址：${STORE_ADDRESS}（果菜市場後面）</li>
 <li>電話：${STORE_PHONE}</li>
 <li>營業時間：${STORE_HOURS}</li>
-<li>預訂：線上預訂最快三天後到店取貨，公休日與滿單日除外。</li>
+<li>預訂：線上預訂取貨日以預訂日曆為準，公休日與滿單日除外。</li>
 <li><a href="https://shop.kiwimu.com/">線上預訂</a> · <a href="https://shop.kiwimu.com/shipping">取貨與配送</a></li>
 <li>詢問：<a href="${LINE_URL}">LINE 官方帳號 @kiwimu</a></li>
 </ul>
