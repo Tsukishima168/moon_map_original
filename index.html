@@ -344,6 +344,22 @@
     _lt('init', { customerType: 'account', tagId: window.__LINE_TAG_ID__ });
     _lt('send', 'pv', [window.__LINE_TAG_ID__]);
   </script>
+
+  <!-- Meta 像素（moon_moon月島 商家帳號的資料集，2026-12-22）。只在正式網域載入；
+       自己人的裝置（kw_internal）與網址帶登入憑證時不載入。autoConfig 關閉＝不自動蒐集按鈕與表單內容。 -->
+  <script>
+    (function () {
+      var host = location.hostname;
+      if (host !== 'kiwimu.com' && host.slice(-11) !== '.kiwimu.com') return;
+      if (/(?:^|; )kw_internal=1(?:;|$)/.test(document.cookie)) return;
+      if (/[?#&](access_token|refresh_token|code|token|email|phone)=/i.test(location.href)) return;
+      !function(f,b,e,v,n,t,s){if(f.fbq)return;n=f.fbq=function(){n.callMethod?n.callMethod.apply(n,arguments):n.queue.push(arguments)};if(!f._fbq)f._fbq=n;n.push=n;n.loaded=!0;n.version='2.0';n.queue=[];t=b.createElement(e);t.async=!0;t.src=v;s=b.getElementsByTagName(e)[0];s.parentNode.insertBefore(t,s)}(window,document,'script','https://connect.facebook.net/en_US/fbevents.js');
+      fbq.disablePushState = true;
+      fbq('set', 'autoConfig', false, '934673545454888');
+      fbq('init', '934673545454888');
+      fbq('track', 'PageView');
+    })();
+  </script>
   <meta property="og:image:alt" content="Moon Map 月島甜點季節主視覺">
     <meta name="twitter:image:alt" content="Moon Map 月島甜點季節主視覺">
   </head>

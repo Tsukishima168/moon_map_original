@@ -39,6 +39,7 @@ import {
   type MenuCategory,
   type MenuItemId,
 } from './lib/menu-shared';
+import { trackMetaEvent } from './lib/meta-pixel';
 import { getEffectiveMinAdvanceDays, isPickupDateSelectable } from './lib/pickup-closure';
 import { STORE_LOCATION, STORE_RADIUS_METERS, distanceMeters } from './lib/store-location';
 import { CONFIG, MONO_FONT_STACK } from './src/config/site';
@@ -295,6 +296,7 @@ const CHECKOUT_STICKY_ACTIONS_STYLE: React.CSSProperties = {
 // --- TRACKING (Cross-site) ---
 const track = (event: string, payload: any = {}) => {
   trackEvent(event, payload);
+  trackMetaEvent(event, payload);
 };
 
 // R5: preorder_click／purchase 送出後緊接著會跳頁（LINE），預設的 gtag transport
@@ -306,6 +308,7 @@ const sendReliableGaEvent = (
   payload: Record<string, any>,
   timeoutMs = 800
 ): Promise<void> => {
+  trackMetaEvent(eventName, payload);
   return new Promise((resolve) => {
     if (typeof window === 'undefined' || typeof (window as any).gtag !== 'function') {
       resolve();
