@@ -20,7 +20,7 @@ export const MenuPageHeader = ({ pickupHint, onBrowse }: MenuPageHeaderProps) =>
         <p className="season04-menu-info">
           {CONFIG.LINKS.address_text}<br />
           {CONFIG.LINKS.hours_text}<br />
-          <a href={CONFIG.LINKS.phone_url} style={{ textDecoration: 'underline', whiteSpace: 'nowrap' }}>電話 {CONFIG.LINKS.phone_text}</a><br />
+          <a href={CONFIG.LINKS.phone_url} style={{ textDecoration: 'underline', whiteSpace: 'nowrap', padding: '15px 0', position: 'relative' }}>電話 {CONFIG.LINKS.phone_text}</a><br />
           {pickupHint}
         </p>
       </div>
