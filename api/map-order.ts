@@ -4,6 +4,7 @@ import { createAdminClient } from './_utils/supabase-admin.js'
 import { getAvailabilityState } from '../lib/menu-availability.js'
 import { INACTIVE_MENU_ITEM_IDS, resolveMenuItemId } from '../lib/menu-catalog.js'
 import { buildDiscordOrderContent, sendDiscordOrderMessage } from './_utils/discord-order-notify.js'
+import { orderClaimCookie } from './_utils/order-claim.js'
 import { recordOrderPlaced } from './_utils/order-placed-event.js'
 import { checkPickupDateClosure, checkPickupLeadTime, extractPickupDay } from '../lib/pickup-closure.js'
 import { storedPickupSlot } from '../lib/pickup-time.js'
@@ -973,6 +974,10 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     }
     // 回應前一定要等它結束：serverless 回應後未完成的請求可能被砍掉。
     await orderPlaced
+
+    // 訪客訂單：給這個瀏覽器一張憑證，之後登入可存進護照。沿用舊訂單（respondWithExisting）時不發。
+    const claimCookie = verifiedId ? null : orderClaimCookie(createdOrder.order_id)
+    if (claimCookie) res.setHeader('Set-Cookie', claimCookie)
 
     return res.status(200).json({
       success: true,

@@ -126,6 +126,8 @@ async function runCheckout(responses, { mobile = true, cart = CART, pickupTime =
     setOrderMessage: (value) => { calls.orderMessage = value; },
     setShowDesktopOrderSuccess: (value) => { calls.desktopSuccess = value; },
     setOrderUnconfirmed: (value) => { calls.orderUnconfirmed = value; },
+    setGuestOrderId: (value) => { calls.guestOrderId = value; },
+    setOrderClaimStatus() {}, setOrderClaimMessage() {},
     console: { error() {}, warn() {}, log() {} },
   };
   await vm.runInNewContext(confirmAndSendCode, context);
@@ -168,6 +170,7 @@ for (const api of [{ status: 500, body: { error: 'Internal server error' } }, { 
   assert.equal(calls.ga.length, 0);
   assert.equal(calls.discord.length, 1);
   assert.equal(calls.discord[0].amountConfirmed, false);
+  assert.equal(calls.guestOrderId, null, '沒進資料庫的訂單不能提供存進護照');
   assert.equal(calls.discord[0].totalAmount, 3900);
   assert.equal(calls.discord[0].pickupDate, '2026-10-25 14:00', '備援 Discord 要帶取貨時間');
   assert.match(lineMessage, /取貨日期：2026-10-25\n取貨時間：14:00\n/);
