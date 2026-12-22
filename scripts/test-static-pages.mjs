@@ -5,6 +5,7 @@ import {
   MENU_URL,
   STORE_ADDRESS,
   STORE_HOURS,
+  STORE_PHONE,
   buildFallbackMenu,
   fillMenuText,
   renderMenuShell,
@@ -28,6 +29,7 @@ assert.throws(() => renderMenuShell(indexHtml.replace(/<link rel="canonical"[^>]
 const read = (path) => readFileSync(new URL(path, import.meta.url), 'utf8')
 assert.ok(read('../index.tsx').includes(`document.title = '${MENU_TITLE}'`))
 assert.ok(read('../src/config/site.ts').includes(`address_text: "${STORE_ADDRESS}"`))
+assert.ok(read('../src/config/site.ts').includes(`phone_text: "${STORE_PHONE}"`))
 assert.ok(read('../src/config/site.ts').includes(`hours_text: "${STORE_HOURS}"`))
 // 靜態快照不承諾固定天數，頁首和日曆使用同一份營業設定。
 const menuApp = read('../index.tsx')
