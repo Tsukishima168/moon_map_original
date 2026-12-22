@@ -1,5 +1,6 @@
 // 建單成功 → user_events.order_placed 的 node 檢查。
 // 打包真正的 api/map-order.ts 與 api/_utils/order-placed-event.ts；資料庫與網路全部 stub。
+import { withOrderCapacity } from './order-capacity-fixture.mjs';
 import assert from 'node:assert/strict';
 import { build } from 'esbuild';
 import { createClient } from '@supabase/supabase-js';
@@ -51,7 +52,7 @@ function stubClient({ insertError = null, rpcResult = { error: null }, rpcThrows
 }
 async function submit(client, order = {}, headers = {}) {
   const res = { statusCode: 0, body: null, status(code) { this.statusCode = code; return this; }, json(body) { this.body = body; return this; } };
-  globalThis.__MAP_ORDER_TEST_CLIENT__ = client;
+  globalThis.__MAP_ORDER_TEST_CLIENT__ = withOrderCapacity(client);
   await handler({ method: 'POST', headers: { origin: 'https://map.kiwimu.com', ...headers }, body: {
     order: {
       order_number: 'ORD1101120000TEST', customer_name: '測試顧客', customer_phone: '0912345678', customer_email: 'guest@example.test',
@@ -121,6 +122,14 @@ async function submit(client, order = {}, headers = {}) {
     assert.equal(shouldRetryMapOrder(res.statusCode), true);
     assert.equal(resolveMapOrderOutcome({ status: res.statusCode, body: res.body, proposedOrderId: 'ORD-X', cart: [] }).kind, 'unconfirmed');
   }
+}
+// 最後一個名額被商城取走，須留在結帳畫面，不重試、不通知。
+{
+  const client = stubClient({ insertError: { code: 'P0001', message: 'private capacity data' } });
+  const res = await submit(client);
+  assert.equal(res.statusCode, 400);
+  assert.deepEqual(res.body, { error: '這一天的預訂已額滿，請選其他取貨日' });
+  assert.equal(client.events.length, 0);
 }
 // 建單失敗：不留事件。
 {

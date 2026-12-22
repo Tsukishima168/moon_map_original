@@ -1,6 +1,7 @@
 // 訂單 Discord 通知的 node 檢查（map 沒有測試 runner）。
 // 用法：node scripts/test-discord-order-notify.mjs
 // 不打任何網路：fetch 換成記錄器，supabase-admin 換成記憶體 stub。
+import { withOrderCapacity } from './order-capacity-fixture.mjs';
 import assert from 'node:assert/strict';
 import { build } from 'esbuild';
 
@@ -158,7 +159,7 @@ const orderClient = () => ({
   },
 });
 globalThis.__TEST_CLIENT__ = orderClient();
-globalThis.__MAP_ORDER_TEST_CLIENT__ = globalThis.__TEST_CLIENT__;
+globalThis.__TEST_CLIENT__ = withOrderCapacity(globalThis.__TEST_CLIENT__);
 sent.length = 0;
 res = mockRes();
 await mapOrder({
@@ -195,7 +196,7 @@ globalThis.__TEST_CLIENT__ = {
     return orderClient().from(table);
   },
 };
-globalThis.__MAP_ORDER_TEST_CLIENT__ = globalThis.__TEST_CLIENT__;
+globalThis.__TEST_CLIENT__ = withOrderCapacity(globalThis.__TEST_CLIENT__);
 res = mockRes();
 await mapOrder({
   method: 'POST', headers: { origin: 'https://map.kiwimu.com' },
