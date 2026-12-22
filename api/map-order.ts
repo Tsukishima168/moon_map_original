@@ -753,6 +753,8 @@ const insertOrderWithRetry = async (
 // ---------------------------------------------------------------------------
 
 export const CLOSED_PICKUP_DATE_MESSAGE = '這一天店休，請選其他取貨日'
+/** 建單失敗給客人看的說明；真正原因只留在伺服器紀錄。菜單頁遇 5xx 仍照原流程重送一次並改由 LINE 確認。 */
+export const ORDER_SAVE_FAILED_MESSAGE = '訂單暫時無法送出，請稍後再試'
 export const INVALID_PICKUP_TIME_MESSAGE = '這個時間不在營業時段，請重新選擇取貨時間'
 export const INVALID_PICKUP_DATE_MESSAGE = '取貨日期格式不正確，請重新選擇日期'
 
@@ -931,8 +933,13 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     )
 
     if (orderError) {
-      console.error('[map-order] orders insert error:', orderError)
-      return res.status(500).json({ error: orderError.message })
+      // 只記代碼、訂單編號與去掉輸入值的訊息：資料庫的 details 會帶出整列訂單（含姓名電話）。
+      console.error('[map-order] orders insert error:', {
+        order_number: orderPayload.order_number ?? null,
+        code: orderError.code ?? null,
+        message: orderError.message?.replace(/: ".*$/s, '') ?? null,
+      })
+      return res.status(500).json({ error: ORDER_SAVE_FAILED_MESSAGE })
     }
 
     if (replayed) return respondWithExisting(createdOrder, false)

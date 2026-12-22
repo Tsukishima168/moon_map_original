@@ -103,6 +103,25 @@ async function submit(client, order = {}, headers = {}) {
   assert.equal((await submit(client)).statusCode, 200);
   assert.equal(settled, true, '回應送出時事件應已寫完');
 }
+// 建單失敗：不把資料庫錯誤回給客人；伺服器紀錄留得到原因但不含個資；沿用 5xx 重送與 LINE 確認流程。
+{
+  const { resolveMapOrderOutcome, shouldRetryMapOrder } = await bundle('../lib/map-order-client.ts');
+  for (const insertError of [
+    { code: '23502', message: 'null value in column "pickup_time" of relation "orders" violates not-null constraint', details: 'Failing row contains (測試顧客, 0912345678, guest@example.test, 私人備註)' },
+    { code: '22P02', message: 'invalid input syntax for type uuid: "0912345678"', details: null },
+  ]) {
+    errors.length = 0;
+    const res = await submit(stubClient({ insertError }));
+    assert.equal(res.statusCode, 500);
+    assert.deepEqual(res.body, { error: '訂單暫時無法送出，請稍後再試' }, '回應不可帶資料庫錯誤');
+    const logged = JSON.stringify(errors);
+    assert.match(logged, new RegExp(insertError.code));
+    assert.match(logged, /ORD1101120000TEST/);
+    assert.doesNotMatch(logged, /0912345678|測試顧客|guest@|私人備註/);
+    assert.equal(shouldRetryMapOrder(res.statusCode), true);
+    assert.equal(resolveMapOrderOutcome({ status: res.statusCode, body: res.body, proposedOrderId: 'ORD-X', cart: [] }).kind, 'unconfirmed');
+  }
+}
 // 建單失敗：不留事件。
 {
   const client = stubClient({ insertError: { code: 'XX000', message: 'db down' } });
