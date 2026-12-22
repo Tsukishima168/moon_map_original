@@ -14,7 +14,7 @@ export const MENU_TITLE = '台南安南區甜點菜單｜千層、戚風、巴�
 export const STORE_ADDRESS = '台南市安南區本原街一段97巷168號'
 export const STORE_HOURS = '週一公休；週二至五 13:00–18:00；週六 11:00–19:00；週日 11:00–18:00'
 export const STORE_PHONE = '06-247-5468'
-const LINE_URL = 'https://lin.ee/MndRHE2'
+const LINE_URL = 'https://line.me/R/ti/p/@kiwimu'
 
 // 只寫已確認事實，與 /menu 可見 FAQ 文字及 FAQPage JSON-LD 共用同一份來源。
 export const MENU_FAQS = [

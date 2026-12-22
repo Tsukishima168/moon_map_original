@@ -2475,7 +2475,7 @@ const App = () => {
             <div className="season04-hero-copy">
           {/* CURRENT EXHIBITION BANNER - Moved to Top */}
           <div className="season04-exhibition-badge">
-            <span className="font-mono" style={{ display: 'block', marginBottom: '8px', fontSize: '0.75rem', letterSpacing: '0.1em' }}>CURRENT EXHIBITION / 2026 Q4</span>
+            <span className="font-mono" style={{ display: 'block', marginBottom: '8px', fontSize: '0.75rem', letterSpacing: '0.1em' }}>CURRENT EXHIBITION</span>
             <strong style={{ fontSize: '1.1rem' }}>{CONFIG.CURRENT_SEASON}</strong>
 
             {/* Gold Coin Egg (Hidden in Yellow Background) */}
@@ -2564,7 +2564,6 @@ const App = () => {
               <StoreVisitProofPanel key={user?.id ?? 'guest'} userId={user?.id ?? null} onRequestLogin={() => setShowLogin(true)} onEvent={track} />
             </details>
           )}
-          <a className="btn-entry" href={buildFromUrl(CONFIG.LINKS.passport_url, 'map_wallet', { screen: 'passport' })} onClick={() => track('wallet_open', { source_site: 'map' })}>回護照查看會員點數{memberBalance === null ? "" : ` · ${memberBalance} P`} ↗</a>
           <a href={passportUrl} target="_blank" rel="noreferrer" className="btn-entry" onClick={() => track('click_hero_checkin')}>
             <div>
               <span className="font-mono text-yellow" style={{ fontSize: '0.75rem' }}>01 // INTERACT</span>
@@ -2573,7 +2572,7 @@ const App = () => {
             </div>
             <span>↗</span>
           </a>
-          <button className="btn-entry" onClick={() => {
+          <button className="btn-entry is-primary" onClick={() => {
             track('click_hero_pickup');
             if (typeof window !== 'undefined' && window.gtag) {
               window.gtag('event', 'order_redirect');
@@ -2639,6 +2638,8 @@ const App = () => {
             <span>↗</span>
           </button>
           </div>
+          {/* 放在卡片格線外：格線是 2×2＋最後一張滿版，多一張卡就會跑版。 */}
+          <a className="season04-wallet-link" href={buildFromUrl(CONFIG.LINKS.passport_url, 'map_wallet', { screen: 'passport' })} onClick={() => track('wallet_open', { source_site: 'map' })}>回護照查看會員點數{memberBalance === null ? "" : ` · ${memberBalance} P`} ↗</a>
         </header>
 
         {/* B. EXHIBITION STORY */}
@@ -3633,6 +3634,9 @@ const App = () => {
               <p>
                 {CONFIG.LINKS.hours_text}<br />
                 <span style={{ fontSize: '0.8rem', color: CONFIG.BRAND_COLORS.creamWhite }}>(依 Google Maps 與公告為主)</span>
+              </p>
+              <p style={{ marginTop: '10px' }}>
+                <a href={CONFIG.LINKS.phone_url} style={{ textDecoration: 'underline', whiteSpace: 'nowrap' }}>電話 {CONFIG.LINKS.phone_text}</a>
               </p>
             </div>
             <div>

@@ -290,18 +290,32 @@ body {
   box-shadow: 0 14px 30px rgba(31, 47, 31, 0.14);
 }
 
-.season04-actions .btn-entry:nth-child(2) {
+.season04-actions .btn-entry.is-primary {
   color: var(--window-cream);
   border-color: var(--window-forest-deep);
   background: var(--window-forest-deep);
 }
 
-.season04-actions .btn-entry:nth-child(2) .text-yellow {
+.season04-actions .btn-entry.is-primary .text-yellow {
   color: var(--window-sun);
 }
 
 .season04-actions .btn-entry:last-child {
   grid-column: 1 / -1;
+}
+
+.season04-wallet-link {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: fit-content;
+  min-height: 44px;
+  margin: 12px auto 0;
+  padding: 0 12px;
+  color: var(--window-forest-deep);
+  font-size: 0.875rem;
+  text-decoration: underline;
+  text-underline-offset: 4px;
 }
 
 .season04-story {
