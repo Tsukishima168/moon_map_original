@@ -13,6 +13,7 @@ import { supabase } from './lib/supabase';
 import { openPassportLogin, PASSPORT_AUTH_COMPLETE_EVENT } from './lib/authStorage';
 import { buildFromUrl, safeGaParams, trackEvent, trackOutboundClick, trackUtmLanding } from './lib/crossSiteTracking';
 import { trackUserEvent } from './lib/eventTracker';
+import { claimOrder, forgetOrderClaim, rememberOrderClaim, takeOrderClaim } from './lib/order-claim-client';
 import { getOrderAttribution, syncAttributionFromUrl } from './lib/attribution';
 import {
   PRICE_UPDATED_NOTICE,
@@ -717,6 +718,10 @@ const App = () => {
   const [orderMessage, setOrderMessage] = useState('');
   // 建單 API 失敗（訂單沒進資料庫）時，成功視窗改說「待門市確認」
   const [orderUnconfirmed, setOrderUnconfirmed] = useState(false);
+  // 訪客剛下的訂單：登入後可存進護照
+  const [guestOrderId, setGuestOrderId] = useState<string | null>(null);
+  const [orderClaimStatus, setOrderClaimStatus] = useState<'idle' | 'busy' | 'saved'>('idle');
+  const [orderClaimMessage, setOrderClaimMessage] = useState('');
   // Valentine Golden Egg
   const [showValentineModal, setShowValentineModal] = useState(false);
   // VIP Island Modal
@@ -1598,6 +1603,9 @@ const App = () => {
       // 購物車雖已清空，訂單訊息還在，可以手動複製再傳。
       setOrderMessage(msg);
       setOrderUnconfirmed(outcome.kind === 'unconfirmed');
+      setGuestOrderId(outcome.kind === 'confirmed' && !session ? outcome.orderNumber : null);
+      setOrderClaimStatus('idle');
+      setOrderClaimMessage('');
       setShowDesktopOrderSuccess(true);
       if (isMobileDevice()) {
         window.location.href = lineUrl;
@@ -1702,6 +1710,42 @@ const App = () => {
       clearPendingRewardClaim();
     }
   }, [user, foundEggs]);
+
+  const saveOrderToPassport = async (orderId: string) => {
+    setOrderClaimStatus('busy');
+    setOrderClaimMessage('');
+    const session = supabase ? (await supabase.auth.getSession()).data.session : null;
+    const problem = session ? await claimOrder(orderId, session.access_token) : '登入未完成，請再試一次';
+    track('order_claim', { result: problem ? 'failed' : 'success' });
+    setOrderClaimStatus(problem ? 'idle' : 'saved');
+    setOrderClaimMessage(problem ?? '');
+    showUiNotice(problem ?? '這筆訂單已存進你的護照。', problem ? 'warning' : 'success');
+  };
+
+  // 按過「登入並存進護照」的客人登入完成後（彈出視窗或整頁跳轉回來）自動存入。
+  useEffect(() => {
+    if (!user) return;
+    const orderId = takeOrderClaim();
+    if (orderId) void saveOrderToPassport(orderId);
+  }, [user]);
+
+  const handleSaveOrder = () => {
+    if (!guestOrderId || orderClaimStatus !== 'idle') return;
+    if (user) {
+      void saveOrderToPassport(guestOrderId);
+      return;
+    }
+    rememberOrderClaim(guestOrderId);
+    setOrderClaimMessage('');
+    openPassportLogin({
+      intent: 'map_login',
+      onError: (detail) => {
+        // 視窗被擋時會接著整頁跳轉登入（帶 redirectTo），這時要留著記號，回來才能存。
+        if (!detail.redirectTo) forgetOrderClaim();
+        setOrderClaimMessage(getPassportLoginErrorMessage(detail));
+      },
+    });
+  };
 
   const handleGoogleLogin = () => {
     setLoginMessage('前往 Google 登入...');
@@ -4336,6 +4380,25 @@ const App = () => {
                     點擊上方按鈕後，將剪貼簿的訊息貼上並傳送
                   </p>
                 </div>
+
+                {guestOrderId && !orderUnconfirmed && (
+                  <div style={{ background: '#f8f8f8', padding: '20px', borderRadius: '12px', marginBottom: '20px' }}>
+                    {orderClaimStatus === 'saved' ? (
+                      <p role="status" style={{ margin: 0, fontSize: '0.9rem', fontWeight: 700 }}>這筆訂單已存進你的護照。</p>
+                    ) : (
+                      <>
+                        <p style={{ margin: '0 0 12px', fontSize: '0.85rem', lineHeight: 1.6 }}>
+                          <strong>想之後查得到這筆訂單？</strong><br />登入月島護照存起來（可略過，不影響訂單）。
+                        </p>
+                        <button type="button" className="btn-primary" onClick={handleSaveOrder} disabled={orderClaimStatus === 'busy'}
+                          style={{ width: '100%', minHeight: '44px', background: '#fff', color: '#333', border: '1px solid #333' }}>
+                          {orderClaimStatus === 'busy' ? '存入中…' : '登入並存進護照'}
+                        </button>
+                        {orderClaimMessage && <p role="alert" style={{ margin: '10px 0 0', fontSize: '0.8rem', lineHeight: 1.6 }}>{orderClaimMessage}</p>}
+                      </>
+                    )}
+                  </div>
+                )}
 
                 <div style={{ textAlign: 'center', fontSize: '0.8rem', color: CONFIG.BRAND_COLORS.grayText }}>
                   完成付款後，我們會盡快與您確認訂單！

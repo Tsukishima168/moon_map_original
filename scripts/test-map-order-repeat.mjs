@@ -13,9 +13,11 @@ const { outputFiles } = await build({
 });
 const { default: handler } = await import(`data:text/javascript;base64,${Buffer.from(outputFiles[0].text).toString('base64')}`);
 
+process.env.SUPABASE_SERVICE_ROLE_KEY = 'offline-fixture-key';
 process.env.DISCORD_WEBHOOK_URL = 'https://discord.invalid/hook';
 delete process.env.DISCORD_TOKEN;
 let discord = 0;
+let lastCookie = null;
 globalThis.fetch = async (url) => {
   assert.ok(String(url).startsWith('https://discord.invalid/'), `測試不可連外：${url}`);
   discord += 1;
@@ -60,7 +62,7 @@ function db({ lookupFails = false, hideFromLookup = false } = {}) {
 }
 
 async function submit(client, order = {}, items = [{ item_name: '巴斯克', item_spec: '4吋', unit_price: 299, quantity: 1, subtotal: 299 }]) {
-  const res = { statusCode: 0, body: null, status(code) { this.statusCode = code; return this; }, json(body) { this.body = body; return this; } };
+  const res = { statusCode: 0, body: null, cookie: null, setHeader(name, value) { assert.equal(name, 'Set-Cookie'); this.cookie = value; }, status(code) { this.statusCode = code; return this; }, json(body) { this.body = body; return this; } };
   globalThis.__DB__ = client;
   await handler({ method: 'POST', headers: { origin: 'https://map.kiwimu.com' }, body: {
     order: {
@@ -70,6 +72,7 @@ async function submit(client, order = {}, items = [{ item_name: '巴斯克', ite
     items,
   } }, res);
   assert.equal(res.statusCode, 200, JSON.stringify(res.body));
+  lastCookie = res.cookie;
   return res.body;
 }
 
@@ -78,10 +81,12 @@ async function submit(client, order = {}, items = [{ item_name: '巴斯克', ite
   const client = db();
   discord = 0;
   await submit(client);
+  assert.match(lastCookie, /^map_claim_/, '訪客新訂單發存入憑證');
   client.rows[0].created_at = new Date(Date.now() - 84 * 60_000).toISOString(); // 11/22 那組隔了 84 分鐘
   const second = await submit(client, { order_number: 'ORD-B' });
   assert.equal(client.rows.length, 1);
   assert.equal(second.duplicate, true);
+  assert.equal(lastCookie, null, '沿用既有訂單不發憑證');
   assert.equal(second.order.order_number, 'ORD-A');
   assert.deepEqual(Object.keys(second.order).sort(), ['items', 'order_id', 'order_number', 'total_price']);
   assert.equal(discord, 1);
