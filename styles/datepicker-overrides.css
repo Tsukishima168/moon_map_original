@@ -21,3 +21,32 @@
 .react-datepicker-popper {
   z-index: 20;
 }
+
+/* 手機：日期格約 40px、上下月鍵 44px，比較好點。320 寬時日期格略縮，整個月曆留在訂購視窗內。 */
+@media (max-width: 640px) {
+  .react-datepicker__day-name,
+  .react-datepicker__day {
+    width: min(40px, calc((100vw - 54px) / 7));
+    margin: 0;
+  }
+  .react-datepicker__day {
+    line-height: 40px;
+  }
+  .react-datepicker__month {
+    margin: 4px 0;
+  }
+  .react-datepicker__header {
+    padding-top: 0;
+  }
+  .react-datepicker__current-month {
+    line-height: 44px;
+  }
+  .react-datepicker__day-names {
+    margin-bottom: 0;
+  }
+  .react-datepicker__navigation {
+    top: 0;
+    width: 44px;
+    height: 44px;
+  }
+}

@@ -2,6 +2,7 @@
 // 用法：node scripts/test-map-order-pricing.mjs
 // 以 esbuild 打包真正的 api/map-order.ts，把 supabase-admin 換成記憶體 stub：
 // 不連任何資料庫、不打任何網路。
+import { withOrderCapacity } from './order-capacity-fixture.mjs';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { build } from 'esbuild';
@@ -151,7 +152,7 @@ const line = (item_name, item_spec, unit_price, quantity) => ({ item_name, item_
 async function submit(items, { order = {}, client = createStubClient() } = {}) {
   const res = { statusCode: 0, body: null, status(code) { this.statusCode = code; return this; }, json(body) { this.body = body; return this; } };
   const req = { method: 'POST', headers: { origin: 'https://map.kiwimu.com' }, body: { order: { ...baseOrder, ...order }, items } };
-  globalThis.__MAP_ORDER_TEST_CLIENT__ = client;
+  globalThis.__MAP_ORDER_TEST_CLIENT__ = withOrderCapacity(client);
   await handler(req, res);
   return { res, inserts: client.inserts };
 }

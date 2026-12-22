@@ -1,5 +1,6 @@
 // /api/map-order 重複送單的 node 檢查：真正的 handler ＋ 記憶體 orders 表，不連資料庫、不打網路。
 // 用法：node scripts/test-map-order-repeat.mjs
+import { withOrderCapacity } from './order-capacity-fixture.mjs';
 import assert from 'node:assert/strict';
 import { build } from 'esbuild';
 
@@ -63,7 +64,7 @@ function db({ lookupFails = false, hideFromLookup = false } = {}) {
 
 async function submit(client, order = {}, items = [{ item_name: '巴斯克', item_spec: '4吋', unit_price: 299, quantity: 1, subtotal: 299 }]) {
   const res = { statusCode: 0, body: null, cookie: null, setHeader(name, value) { assert.equal(name, 'Set-Cookie'); this.cookie = value; }, status(code) { this.statusCode = code; return this; }, json(body) { this.body = body; return this; } };
-  globalThis.__DB__ = client;
+  globalThis.__DB__ = withOrderCapacity(client);
   await handler({ method: 'POST', headers: { origin: 'https://map.kiwimu.com' }, body: {
     order: {
       order_number: 'ORD-A', customer_name: '測試顧客', customer_phone: '0912345678', customer_email: null, total_amount: 299,

@@ -5,6 +5,7 @@
 //
 // 2026 年 11 月曆（測試用日期）：11/02 週一、11/12 週四、11/13 週五、11/14 週六、
 // 11/15 週日、11/16 週一、11/17 週二。
+import { withOrderCapacity } from './order-capacity-fixture.mjs';
 import assert from 'node:assert/strict';
 import { build } from 'esbuild';
 
@@ -209,7 +210,7 @@ const cakeLine = { item_name: '巴斯克乳酪蛋糕', item_spec: '6吋', unit_p
 async function submit({ order = {}, items = [cakeLine], client }) {
   const res = { statusCode: 0, body: null, status(code) { this.statusCode = code; return this; }, json(body) { this.body = body; return this; } };
   const req = { method: 'POST', headers: { origin: 'https://map.kiwimu.com' }, body: { order: { ...baseOrder, ...order }, items } };
-  globalThis.__MAP_ORDER_TEST_CLIENT__ = client;
+  globalThis.__MAP_ORDER_TEST_CLIENT__ = withOrderCapacity(client);
   await handler(req, res);
   return { res, inserts: client.inserts, calls: client.calls };
 }
@@ -234,6 +235,14 @@ const openingRows = (hours, capacity = { default_limit: 5, special_dates: {} }) 
 ];
 const submitOn = (pickup_date, rows) => submit({ order: { pickup_date }, client: createStubClient({ settingsRows: rows }) });
 assertAccepted(await submitOn('2027-02-08', openingRows(OPENING_HOURS)), 'handler 特別開店日 2/8');
+// 特別開店不會自動開放原本不供應的品項。
+MENU_ITEMS[0].menu_item_availability = { available_weekdays: ['0', '2', '3', '4', '5', '6'] };
+const unavailable = await submitOn('2027-02-08', openingRows(OPENING_HOURS));
+assert.equal(unavailable.res.statusCode, 400);
+assert.match(unavailable.res.body.error, /取貨日/);
+assert.equal(unavailable.inserts.length, 0);
+assertAccepted(await submitOn('2027-02-09', openingRows(OPENING_HOURS)), '週二商品可訂');
+delete MENU_ITEMS[0].menu_item_availability;
 for (const monday of ['2027-02-01', '2027-02-15']) {
   assertClosedRejection(await submitOn(monday, openingRows(OPENING_HOURS)), `handler 一般週一 ${monday}`);
 }

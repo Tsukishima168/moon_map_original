@@ -1,5 +1,6 @@
 // 建單成功 → user_events.order_placed 的 node 檢查。
 // 打包真正的 api/map-order.ts 與 api/_utils/order-placed-event.ts；資料庫與網路全部 stub。
+import { withOrderCapacity } from './order-capacity-fixture.mjs';
 import assert from 'node:assert/strict';
 import { build } from 'esbuild';
 import { createClient } from '@supabase/supabase-js';
@@ -51,7 +52,7 @@ function stubClient({ insertError = null, rpcResult = { error: null }, rpcThrows
 }
 async function submit(client, order = {}, headers = {}) {
   const res = { statusCode: 0, body: null, status(code) { this.statusCode = code; return this; }, json(body) { this.body = body; return this; } };
-  globalThis.__MAP_ORDER_TEST_CLIENT__ = client;
+  globalThis.__MAP_ORDER_TEST_CLIENT__ = withOrderCapacity(client);
   await handler({ method: 'POST', headers: { origin: 'https://map.kiwimu.com', ...headers }, body: {
     order: {
       order_number: 'ORD1101120000TEST', customer_name: '測試顧客', customer_phone: '0912345678', customer_email: 'guest@example.test',
@@ -102,6 +103,33 @@ async function submit(client, order = {}, headers = {}) {
   client.rpc = () => ({ abortSignal: () => new Promise((resolve) => setTimeout(() => { settled = true; resolve({ error: null }); }, 100)) });
   assert.equal((await submit(client)).statusCode, 200);
   assert.equal(settled, true, '回應送出時事件應已寫完');
+}
+// 建單失敗：不把資料庫錯誤回給客人；伺服器紀錄留得到原因但不含個資；沿用 5xx 重送與 LINE 確認流程。
+{
+  const { resolveMapOrderOutcome, shouldRetryMapOrder } = await bundle('../lib/map-order-client.ts');
+  for (const insertError of [
+    { code: '23502', message: 'null value in column "pickup_time" of relation "orders" violates not-null constraint', details: 'Failing row contains (測試顧客, 0912345678, guest@example.test, 私人備註)' },
+    { code: '22P02', message: 'invalid input syntax for type uuid: "0912345678"', details: null },
+  ]) {
+    errors.length = 0;
+    const res = await submit(stubClient({ insertError }));
+    assert.equal(res.statusCode, 500);
+    assert.deepEqual(res.body, { error: '訂單暫時無法送出，請稍後再試' }, '回應不可帶資料庫錯誤');
+    const logged = JSON.stringify(errors);
+    assert.match(logged, new RegExp(insertError.code));
+    assert.match(logged, /ORD1101120000TEST/);
+    assert.doesNotMatch(logged, /0912345678|測試顧客|guest@|私人備註/);
+    assert.equal(shouldRetryMapOrder(res.statusCode), true);
+    assert.equal(resolveMapOrderOutcome({ status: res.statusCode, body: res.body, proposedOrderId: 'ORD-X', cart: [] }).kind, 'unconfirmed');
+  }
+}
+// 最後一個名額被商城取走，須留在結帳畫面，不重試、不通知。
+{
+  const client = stubClient({ insertError: { code: 'P0001', message: 'private capacity data' } });
+  const res = await submit(client);
+  assert.equal(res.statusCode, 400);
+  assert.deepEqual(res.body, { error: '這一天的預訂已額滿，請選其他取貨日' });
+  assert.equal(client.events.length, 0);
 }
 // 建單失敗：不留事件。
 {

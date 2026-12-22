@@ -65,6 +65,8 @@ export type OrderPricingResult =
   | { ok: true; pricing: ServerOrderPricing; mismatches: PriceMismatch[] }
   | { ok: false; status: 400 | 500; error: string }
 
+type WeekdayRule = { available_weekdays: string[] | null }
+
 interface MenuItemRow {
   id: string
   name: string | null
@@ -72,6 +74,7 @@ interface MenuItemRow {
   is_available: boolean | null
   available_from?: string | null
   available_until?: string | null
+  menu_item_availability?: WeekdayRule | WeekdayRule[] | null
 }
 
 interface MenuVariantRow {
@@ -383,7 +386,8 @@ function findAliasNamedItems(menuItems: MenuItemRow[], displayName: string): Men
  */
 export async function priceOrderItemsFromMenu(
   adminClient: Pick<ReturnType<typeof createAdminClient>, 'from'>,
-  items: OrderItemPayload[]
+  items: OrderItemPayload[],
+  pickupWeekday: number
 ): Promise<OrderPricingResult> {
   // 數量在 validateOrderRequestPayload 已檢查過；這裡再擋一次，讓本函式單獨呼叫時也安全。
   for (let index = 0; index < items.length; index += 1) {
@@ -393,7 +397,7 @@ export async function priceOrderItemsFromMenu(
   }
 
   const [menuItemsResult, menuVariantsResult] = await Promise.all([
-    adminClient.from('menu_items').select('id,name,category_id,is_available,available_from,available_until'),
+    adminClient.from('menu_items').select('id,name,category_id,is_available,available_from,available_until,menu_item_availability(available_weekdays)'),
     adminClient.from('menu_variants').select('id,menu_item_id,spec,price'),
   ])
 
@@ -490,6 +494,16 @@ export async function priceOrderItemsFromMenu(
     // 飲品一律門市供應（現做、冷熱當場決定），即使有價格也不開放線上預訂。
     if (orderable.some(({ menuItem }) => isStoreOnlyCategory(menuItem.category_id))) {
       return { ok: false, status: 400, error: `「${displayName}」為門市現做飲品，請至門市點購，無法線上預訂` }
+    }
+
+    // 特別營業日仍遵守各品項的可訂星期，與商城使用相同資料。
+    if (orderable.some(({ menuItem }) => {
+      const rules = menuItem.menu_item_availability
+      return (Array.isArray(rules) ? rules : [rules]).some(rule =>
+        Array.isArray(rule?.available_weekdays) && !rule.available_weekdays.includes(String(pickupWeekday))
+      )
+    })) {
+      return { ok: false, status: 400, error: `「${displayName}」在這個取貨日不供應，請改選日期或移除商品` }
     }
 
     const [chosen] = orderable
@@ -719,16 +733,21 @@ const insertOrderWithRetry = async (
   for (let attempt = 0; attempt < maxAttempts; attempt += 1) {
     const canonicalOrder = toCanonicalOrder(order, pricing, nextOrderNumber)
     const { data, error } = await adminClient
-      .from('orders')
-      .insert(canonicalOrder)
-      .select()
-      .single()
+      // 與商城共用同一天、同取貨方式的交易鎖及特殊日期上限。
+      .rpc('insert_order_with_capacity_check', { order_payload: canonicalOrder })
+      .maybeSingle<StoredOrder>()
 
     if (!error && data) {
       return { data, error: null, replayed: false }
     }
 
-    lastError = error
+    lastError = error ?? { message: 'Missing order response' }
+    if (error?.code === 'P0001') {
+      // 另一請求可能剛好用掉最後名額。只沿用內容相同的原單。
+      const existing = await findRepeatOrder(adminClient, canonicalOrder)
+      if (existing) return { data: existing, error: null, replayed: true }
+      break
+    }
 
     if (!isUniqueViolation(error)) {
       break
@@ -740,7 +759,7 @@ const insertOrderWithRetry = async (
     nextOrderNumber = buildOrderNumber()
   }
 
-  return { data: null, error: lastError, replayed: false }
+  return { data: null, error: lastError ?? { message: 'Missing order response' }, replayed: false }
 }
 
 // ---------------------------------------------------------------------------
@@ -753,6 +772,8 @@ const insertOrderWithRetry = async (
 // ---------------------------------------------------------------------------
 
 export const CLOSED_PICKUP_DATE_MESSAGE = '這一天店休，請選其他取貨日'
+/** 建單失敗給客人看的說明；真正原因只留在伺服器紀錄。菜單頁遇 5xx 仍照原流程重送一次並改由 LINE 確認。 */
+export const ORDER_SAVE_FAILED_MESSAGE = '訂單暫時無法送出，請稍後再試'
 export const INVALID_PICKUP_TIME_MESSAGE = '這個時間不在營業時段，請重新選擇取貨時間'
 export const INVALID_PICKUP_DATE_MESSAGE = '取貨日期格式不正確，請重新選擇日期'
 
@@ -887,7 +908,9 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       return res.status(400).json({ error: INVALID_PICKUP_TIME_MESSAGE })
     }
 
-    const pricingResult = await priceOrderItemsFromMenu(adminClient, items as OrderItemPayload[])
+    const pickupDay = extractPickupDay(orderPayload.pickup_date)
+    if (!pickupDay) return res.status(400).json({ error: INVALID_PICKUP_DATE_MESSAGE })
+    const pricingResult = await priceOrderItemsFromMenu(adminClient, items as OrderItemPayload[], pickupDay.weekday)
     if (!pricingResult.ok) {
       return res.status(pricingResult.status).json({ error: pricingResult.error })
     }
@@ -930,9 +953,17 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       pricing
     )
 
+    if (orderError?.code === 'P0001') {
+      return res.status(400).json({ error: '這一天的預訂已額滿，請選其他取貨日' })
+    }
     if (orderError) {
-      console.error('[map-order] orders insert error:', orderError)
-      return res.status(500).json({ error: orderError.message })
+      // 只記代碼、訂單編號與去掉輸入值的訊息：資料庫的 details 會帶出整列訂單（含姓名電話）。
+      console.error('[map-order] orders insert error:', {
+        order_number: orderPayload.order_number ?? null,
+        code: orderError.code ?? null,
+        message: orderError.message?.replace(/: ".*$/s, '') ?? null,
+      })
+      return res.status(500).json({ error: ORDER_SAVE_FAILED_MESSAGE })
     }
 
     if (replayed) return respondWithExisting(createdOrder, false)
