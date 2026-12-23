@@ -52,6 +52,19 @@ for (const [i, value] of [{ data: [] }, { data: null, error: { message: 'offline
   assert.deepEqual({ ...profile }, { nickname: account, mbti_type: null });
   listener('SIGNED_OUT');
 }
+// 人格查詢還沒回來：姓名先顯示，人格回來再補；期間登出就不補
+for (const leave of [false, true]) {
+  let answer; latest = new Promise(resolve => { answer = resolve; }); account = `slow${leave}`;
+  listener('SIGNED_IN'); await flush();
+  profiles.at(-1)({ data: { nickname: account, mbti_type: null } });
+  await new Promise(resolve => setImmediate(resolve));
+  assert.deepEqual({ ...profile }, { nickname: account, mbti_type: null });
+  if (leave) listener('SIGNED_OUT');
+  answer({ data: [{ mbti_type: 'ESTJ', suffix: 'T' }] });
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(profile?.mbti_type, leave ? undefined : 'ESTJ-T');
+  listener('SIGNED_OUT');
+}
 stop();
 
 // The same effect with the real supabase-js client. A saved session must count as a restore
