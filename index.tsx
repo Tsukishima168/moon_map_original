@@ -4289,7 +4289,7 @@ const App = () => {
                   onClick={confirmAndSend}
                   disabled={submitting}
                   className={`btn-primary ${submitting ? 'btn-checkout-loading' : ''}`}
-                  style={{ background: 'black', color: CONFIG.BRAND_COLORS.forestGold }}
+                  style={{ background: 'var(--window-forest-deep)', color: 'var(--window-cream)' }}
                 >
                   {submitting ? '傳送中...' : '確認並傳送至 LINE ➔'}
                 </button>
