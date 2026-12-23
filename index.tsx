@@ -1650,9 +1650,18 @@ const App = () => {
       trackUserEvent('site_visited', { site_id: 'moon_map', source, path: window.location.pathname });
       trackUserEvent(source === 'initial_session' ? 'session_restored' : 'login_success', { source });
       void Promise.resolve(client.rpc('update_last_seen', { p_site: 'map' })).catch(() => {});
-      const { data, error } = await client.from('profiles')
-        .select('nickname, mbti_type').eq('id', id).single();
-      if (active && account === id && profileRevision === expected && !error && data) setProfile(data);
+      const mine = () => active && account === id && profileRevision === expected;
+      // 人格結果的正本在測驗紀錄（護照也讀這裡）；profiles.mbti_type 目前沒有人寫入，只當備用。
+      // 會員資料先顯示，人格回來再補上，查詢較慢時不會拖住姓名。
+      const latest = Promise.resolve(client.rpc('get_my_latest_mbti_result')).catch(() => null);
+      const { data, error } = await client.from('profiles').select('nickname, mbti_type').eq('id', id).single();
+      if (!mine() || error || !data) return;
+      setProfile(data);
+      const result = await latest;
+      const row = !result || result.error || !Array.isArray(result.data) ? null : result.data[0];
+      const code = [row?.mbti_type || row?.result_type, row?.suffix].filter(Boolean).join('-').toUpperCase()
+        .match(/^([EI][NS][TF][JP])(-[AT])?/)?.[0];
+      if (code && mine()) setProfile({ ...data, mbti_type: code });
     };
     const schedule = (source: string) => {
       revision++;
