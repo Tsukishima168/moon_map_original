@@ -329,3 +329,30 @@ aside.ku-universe-rail {
 @keyframes map-cart-enter {
   from { opacity: 0; translate: 0 8px; }
 }
+
+/* 手機：彩蛋徽章跟著頁首一起捲走，不要一路浮在內文與標題上（進度在「05 找尋彩蛋」也看得到） */
+@media (max-width: 767px) {
+  .map-egg-badge,
+  .map-egg-reward { position: absolute; }
+}
+
+/* Spotify 播放器載入前先有底色與說明，不是一大塊空白 */
+#playlist-panel { position: relative; min-height: 352px; }
+#playlist-panel::before {
+  content: '播放清單載入中…';
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  border-radius: 12px;
+  color: var(--window-forest-deep);
+  background: rgba(31, 47, 31, 0.06);
+  font-size: 0.9rem;
+}
+#playlist-panel iframe { position: relative; }
+
+/* 手機按下去要有反應：去掉灰色閃塊、改成輕微變淡；不等雙擊放大判斷 */
+:where(a, button, [role='button'], summary, label) { -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
+@media (hover: none) {
+  :where(a, button, [role='button'], summary):active:not(:disabled) { opacity: .78; }
+}
