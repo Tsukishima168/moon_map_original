@@ -4400,7 +4400,7 @@ const App = () => {
                     ) : (
                       <>
                         <p style={{ margin: '0 0 12px', fontSize: '0.85rem', lineHeight: 1.6 }}>
-                          <strong>想之後查得到這筆訂單？</strong><br />登入月島護照存起來（可略過，不影響訂單）。
+                          <strong>想之後查得到這筆訂單？</strong><br />登入月島護照存起來（可略過，不影響訂單）。<br />現在存好，取貨完成後實付每滿 NT$100 累積 1 點。
                         </p>
                         <button type="button" className="btn-primary" onClick={handleSaveOrder} disabled={orderClaimStatus === 'busy'}
                           style={{ width: '100%', minHeight: '44px', background: '#fff', color: '#333', border: '1px solid #333' }}>
