@@ -53,7 +53,8 @@ export default function ModalCard({ label, onClose, returnFocusSelector, compani
 
     return () => {
       document.removeEventListener('keydown', onKeyDown);
-      openCards.splice(openCards.indexOf(card), 1);
+      const idx = openCards.indexOf(card);
+      if (idx !== -1) openCards.splice(idx, 1);
       const target = opener?.isConnected && opener !== document.body
         ? opener
         : returnFocusSelector ? document.querySelector<HTMLElement>(returnFocusSelector) : null;

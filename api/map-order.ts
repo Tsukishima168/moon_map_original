@@ -6,7 +6,14 @@ import { INACTIVE_MENU_ITEM_IDS, resolveMenuItemId } from '../lib/menu-catalog.j
 import { buildDiscordOrderContent, sendDiscordOrderMessage } from './_utils/discord-order-notify.js'
 import { orderClaimCookie } from './_utils/order-claim.js'
 import { recordOrderPlaced } from './_utils/order-placed-event.js'
-import { checkPickupDateClosure, checkPickupLeadTime, extractPickupDay } from '../lib/pickup-closure.js'
+import {
+  checkPickupDateClosure,
+  checkPickupLeadTime,
+  extractPickupDay,
+  getEffectiveMaxAdvanceDays,
+  getEffectiveMinAdvanceDays,
+  getTaipeiDateKey,
+} from '../lib/pickup-closure.js'
 import { storedPickupSlot } from '../lib/pickup-time.js'
 
 export { checkPickupDateClosure, checkPickupLeadTime, extractPickupDay }
@@ -831,12 +838,62 @@ export async function loadPickupClosureSettings(
   }
 }
 
+const MAX_AVAILABILITY_RANGE_DAYS = 90
+
 /**
- * POST /api/map-order
- * 建立訂單（canonical orders）
+ * 查詢未來可預訂區間內「不可選（滿單／公休）」的自取日期清單，只回傳 YYYY-MM-DD 陣列，
+ * 絕不回傳當日訂單數或接單上限。RPC 異常時 fail-open 回空陣列，不影響客人開啟日曆。
+ */
+export async function loadUnavailablePickupDates(
+  adminClient: Pick<ReturnType<typeof createAdminClient>, 'from' | 'rpc'>,
+  now: Date = new Date()
+): Promise<string[]> {
+  try {
+    const settings = await loadPickupClosureSettings(adminClient)
+    const minDays = getEffectiveMinAdvanceDays(settings?.reservationRules)
+    const maxDays = Math.min(getEffectiveMaxAdvanceDays(settings?.reservationRules), minDays + MAX_AVAILABILITY_RANGE_DAYS)
+    const startDate = getTaipeiDateKey(minDays, now)
+    const endDate = getTaipeiDateKey(maxDays, now)
+    const { data, error } = await adminClient.rpc('get_available_dates', {
+      start_date: startDate,
+      end_date: endDate,
+      delivery_method_param: 'pickup',
+    })
+    if (error || !Array.isArray(data)) {
+      if (error) console.warn('[map-order] 查詢滿單日期失敗，日曆暫時只依公休規則顯示:', error.message || error)
+      return []
+    }
+    const unavailable: string[] = []
+    for (const row of data) {
+      if (!isPlainRecord(row) || row.available !== false || typeof row.date !== 'string') continue
+      const parsed = extractPickupDay(row.date)
+      if (parsed) unavailable.push(parsed.date)
+    }
+    return unavailable
+  } catch (err) {
+    console.warn('[map-order] 查詢滿單日期例外，日曆暫時只依公休規則顯示:', err instanceof Error ? err.message : 'unknown')
+    return []
+  }
+}
+
+/**
+ * GET /api/map-order  → 回傳未來可預訂區間內的滿單／不可選日期（{ full_dates: string[] }，不含訂單數）
+ * POST /api/map-order → 建立訂單（canonical orders）
  * Body: { order: OrderPayload, items: OrderItemPayload[] }
  */
 export default async function handler(req: VercelRequest, res: VercelResponse) {
+  if (req.method === 'GET') {
+    try {
+      const adminClient = createAdminClient()
+      const fullDates = await loadUnavailablePickupDates(adminClient)
+      res.setHeader('Cache-Control', 'public, s-maxage=30, stale-while-revalidate=60')
+      return res.status(200).json({ full_dates: fullDates })
+    } catch (err) {
+      console.warn('[map-order] GET availability 失敗:', err instanceof Error ? err.message : 'unknown')
+      return res.status(200).json({ full_dates: [] })
+    }
+  }
+
   if (req.method !== 'POST') {
     return res.status(405).json({ error: 'Method not allowed' })
   }

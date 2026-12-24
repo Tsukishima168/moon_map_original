@@ -13,10 +13,13 @@ import { readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 
+export const taipeiToday = (now = new Date()) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Taipei' }).format(now);
+
 /** 只留讀者看得到的內容：標題、說明、內文。選單和頁尾每頁共用，不算這一頁的更新。 */
 export function pageText(html) {
   const title = html.match(/<title[^>]*>([\s\S]*?)<\/title>/i)?.[1] ?? '';
-  const description = html.match(/<meta\s[^>]*name=["']description["'][^>]*>/i)?.[0].match(/content="([^"]*)"/i)?.[1] ?? '';
+  const descMatch = html.match(/<meta\s[^>]*name=["']description["'][^>]*>/i)?.[0].match(/content=(?:"([^"]*)"|'([^']*)')/i);
+  const description = descMatch?.[1] ?? descMatch?.[2] ?? '';
   const body = html.slice(Math.max(html.search(/<body[\s>]/i), 0))
     .replace(/<!--[\s\S]*?-->/g, '')
     .replace(/<(script|style|noscript|template|svg|nav|footer)\b[\s\S]*?<\/\1>/gi, ' ')
@@ -78,7 +81,7 @@ async function main() {
     return null;
   };
   const before = await readFile(file, 'utf8');
-  const today = new Date().toISOString().slice(0, 10);
+  const today = taipeiToday();
   const { xml, dates } = await stampSitemap(before, { fetchPage, readBuilt, today });
   await writeFile(file, xml);
   console.log(`sitemap：${dates.size} 頁，今天更新 ${[...dates].filter(([, date]) => date === today).length} 頁`);
