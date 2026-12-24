@@ -330,19 +330,22 @@
   </script>
 
   <!-- LINE Tag (LINE Ads 成效追蹤) -->
-  <!-- 刻意用 inline <script> 而非 type="module"：module 會被 Vite 併進主 bundle，
-       要等 ~150KB JS 載完才發 pv，跳出率高的流量會漏掉。tagId 為公開值，直接寫死。 -->
+  <!-- 刻意用 inline <script> 而非 type="module"：只在正式網域載入，排除自己人裝置（kw_internal）與含敏感參數網址。 -->
   <script>
     (function (g, d, o) {
+      var host = location.hostname;
+      if (host !== 'kiwimu.com' && host.slice(-11) !== '.kiwimu.com') return;
+      if (/(?:^|; )kw_internal=1(?:;|$)/.test(d.cookie) || /[?&]kw_internal=1(?:&|$)/.test(location.search)) return;
+      if (/[?#&](access_token|refresh_token|code|token|email|phone)=/i.test(location.href)) return;
       g._ltq = g._ltq || []; g._lt = g._lt || function () { g._ltq.push(arguments) };
       var h = location.protocol === 'https:' ? 'https://d.line-scdn.net' : 'http://d.line-cdn.net';
       var s = d.createElement('script'); s.async = 1;
       s.src = o || h + '/n/line_tag/public/release/v1/lt.js';
       var t = d.getElementsByTagName('script')[0]; t.parentNode.insertBefore(s, t);
+      window.__LINE_TAG_ID__ = 'f13358fc-4047-4059-8d79-013e0f7b89f6';
+      _lt('init', { customerType: 'account', tagId: window.__LINE_TAG_ID__ });
+      _lt('send', 'pv', [window.__LINE_TAG_ID__]);
     })(window, document);
-    window.__LINE_TAG_ID__ = 'f13358fc-4047-4059-8d79-013e0f7b89f6';
-    _lt('init', { customerType: 'account', tagId: window.__LINE_TAG_ID__ });
-    _lt('send', 'pv', [window.__LINE_TAG_ID__]);
   </script>
 
   <!-- Meta 像素（moon_moon月島 商家帳號的資料集，2026-12-22）。只在正式網域載入；
@@ -351,7 +354,7 @@
     (function () {
       var host = location.hostname;
       if (host !== 'kiwimu.com' && host.slice(-11) !== '.kiwimu.com') return;
-      if (/(?:^|; )kw_internal=1(?:;|$)/.test(document.cookie)) return;
+      if (/(?:^|; )kw_internal=1(?:;|$)/.test(document.cookie) || /[?&]kw_internal=1(?:&|$)/.test(location.search)) return;
       if (/[?#&](access_token|refresh_token|code|token|email|phone)=/i.test(location.href)) return;
       !function(f,b,e,v,n,t,s){if(f.fbq)return;n=f.fbq=function(){n.callMethod?n.callMethod.apply(n,arguments):n.queue.push(arguments)};if(!f._fbq)f._fbq=n;n.push=n;n.loaded=!0;n.version='2.0';n.queue=[];t=b.createElement(e);t.async=!0;t.src=v;s=b.getElementsByTagName(e)[0];s.parentNode.insertBefore(t,s)}(window,document,'script','https://connect.facebook.net/en_US/fbevents.js');
       fbq.disablePushState = true;

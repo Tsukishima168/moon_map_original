@@ -42,7 +42,7 @@ import {
   type MenuItemId,
 } from './lib/menu-shared';
 import { trackMetaEvent } from './lib/meta-pixel';
-import { getEffectiveMaxAdvanceDays, getEffectiveMinAdvanceDays, isPickupDateSelectable } from './lib/pickup-closure';
+import { getEffectiveMaxAdvanceDays, getEffectiveMinAdvanceDays, getTaipeiDateKey, isPickupDateSelectable } from './lib/pickup-closure';
 import { STORE_LOCATION, STORE_RADIUS_METERS, distanceMeters } from './lib/store-location';
 import { CONFIG, MONO_FONT_STACK } from './src/config/site';
 import { SPOTIFY_PLAYLISTS } from './src/config/playlists';
@@ -780,6 +780,8 @@ const App = () => {
   const [currentFortune, setCurrentFortune] = useState<{ level: string; text: string } | null>(null);
 
   const [fullPickupDates, setFullPickupDates] = useState<ReadonlySet<string>>(() => new Set());
+  const pickupDateRef = useRef<Date | null>(pickupDate);
+  pickupDateRef.current = pickupDate;
 
   // 打開結帳視窗時抓取最新滿單日期，讓日曆把滿單日變灰（只收日期陣列，不含訂單數；失敗時維持現狀）
   useEffect(() => {
@@ -791,13 +793,14 @@ const App = () => {
         if (!payload || !Array.isArray(payload.full_dates)) return;
         const nextSet = new Set<string>(payload.full_dates.filter((d: unknown): d is string => typeof d === 'string'));
         setFullPickupDates(nextSet);
-        setPickupDate((prev) => {
-          if (!prev) return prev;
-          const key = `${prev.getFullYear()}-${String(prev.getMonth() + 1).padStart(2, '0')}-${String(prev.getDate()).padStart(2, '0')}`;
-          if (!nextSet.has(key)) return prev;
-          setPickupTime('');
-          return null;
-        });
+        const current = pickupDateRef.current;
+        if (current) {
+          const key = `${current.getFullYear()}-${String(current.getMonth() + 1).padStart(2, '0')}-${String(current.getDate()).padStart(2, '0')}`;
+          if (nextSet.has(key)) {
+            setPickupDate(null);
+            setPickupTime('');
+          }
+        }
       })
       .catch(() => { /* 讀不到滿單清單時仍可照公休規則選日，送單由伺服器最終把關 */ });
     return () => controller.abort();
@@ -806,18 +809,13 @@ const App = () => {
   const leadDays = getEffectiveMinAdvanceDays(pickupSettings.reservationRules);
   const maxLeadDays = getEffectiveMaxAdvanceDays(pickupSettings.reservationRules);
   const pickupHint = leadDays > 0 ? `預訂請提前 ${leadDays} 天（最晚可訂 ${maxLeadDays} 天內），實際日期以日曆為準` : `最晚可訂 ${maxLeadDays} 天內，可取貨日期以日曆為準`;
-  const getMinPickupDate = () => {
-    const today = new Date();
-    today.setHours(0, 0, 0, 0);
-    today.setDate(today.getDate() + leadDays);
-    return today;
+  // 依台灣時區（Asia/Taipei）計算起訖日，避免海外跨時區用戶差一天被後端拒單
+  const taipeiKeyToLocalDate = (offsetDays: number) => {
+    const [y, m, d] = getTaipeiDateKey(offsetDays).split('-').map(Number);
+    return new Date(y, m - 1, d);
   };
-  const getMaxPickupDate = () => {
-    const today = new Date();
-    today.setHours(0, 0, 0, 0);
-    today.setDate(today.getDate() + maxLeadDays);
-    return today;
-  };
+  const getMinPickupDate = () => taipeiKeyToLocalDate(leadDays);
+  const getMaxPickupDate = () => taipeiKeyToLocalDate(maxLeadDays);
 
   // 決定哪些日期不可選 (灰底：公休＋已滿單)
   const filterDate = (date: Date) => {
@@ -4546,26 +4544,6 @@ const App = () => {
                   >
                     前往 LINE@ 兌換
                   </a>
-                  {/* Checkout Button */}
-                  <button
-                    onClick={confirmAndSend}
-                    disabled={submitting}
-                    className={`checkout-btn ${submitting ? 'btn-checkout-loading' : ''}`}
-                    style={{
-                      width: '100%',
-                      padding: '16px',
-                      borderRadius: '8px',
-                      background: CONFIG.BRAND_COLORS.forestGold,
-                      color: 'black',
-                      fontWeight: 700,
-                      border: 'none',
-                      fontSize: '1.1rem',
-                      cursor: submitting ? 'not-allowed' : 'pointer',
-                      marginTop: '10px'
-                    }}
-                  >
-                    {submitting ? '提交中...' : '確認訂單並提交'}
-                  </button>
                 </div>
 
                 <div style={{ textAlign: 'center', fontSize: '0.75rem', color: CONFIG.BRAND_COLORS.grayText, marginTop: '20px' }}>

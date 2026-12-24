@@ -35,9 +35,15 @@ assert.ok(read('../src/config/site.ts').includes(`hours_text: "${STORE_HOURS}"`)
 const menuApp = read('../index.tsx')
 assert.ok(shell.includes('取貨日以預訂日曆為準') && !shell.includes('最快三天後'))
 assert.ok(menuApp.includes('getEffectiveMinAdvanceDays(pickupSettings.reservationRules)'))
-assert.ok(menuApp.includes('today.setDate(today.getDate() + leadDays)'))
+assert.ok(menuApp.includes('taipeiKeyToLocalDate(leadDays)'))
+assert.ok(menuApp.includes('taipeiKeyToLocalDate(maxLeadDays)'))
 assert.ok(menuApp.includes('<MenuPageHeader pickupHint={pickupHint}'))
 assert.ok(read('../src/components/MenuPageHeader.tsx').includes('{pickupHint}'))
+// Build Output API v3 必須把安全標頭、舊別名 noindex 與 sin1 明確寫出
+const vercelBuildScript = read('./vercel-build.mjs')
+assert.ok(vercelBuildScript.includes('X-Content-Type-Options') && vercelBuildScript.includes('Strict-Transport-Security'))
+assert.ok(vercelBuildScript.includes("value: 'moon-map-original.vercel.app'") && vercelBuildScript.includes("X-Robots-Tag"))
+assert.ok(vercelBuildScript.includes("regions: ['sin1']"))
 
 // 文字版菜單：每個品項與價格都在，季節品有標示，飲品不寫價格，文字有跳脫
 const livePayload = { success: true, fallback: false, data: structuredClone(committed) }

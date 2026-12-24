@@ -65,7 +65,7 @@ await build({
 })
 writeFileSync(
   `${OUT}/functions/menu.func/.vc-config.json`,
-  JSON.stringify({ runtime: 'nodejs24.x', handler: 'index.cjs', launcherType: 'Nodejs', shouldAddHelpers: true })
+  JSON.stringify({ runtime: 'nodejs24.x', handler: 'index.cjs', launcherType: 'Nodejs', shouldAddHelpers: true, regions: ['sin1'] })
 )
 // allowQuery 空陣列：?from=、?mbti= 等參數共用同一份快取（參數由瀏覽器端的 App 讀網址處理）
 writeFileSync(
@@ -121,6 +121,7 @@ await Promise.all(
         handler: 'index.cjs',  // 對應上面的 .cjs 檔名
         launcherType: 'Nodejs',
         shouldAddHelpers: true,
+        regions: ['sin1'],
       })
     )
 
@@ -142,6 +143,29 @@ writeFileSync(
     {
       version: 3,
       routes: [
+        // Build Output API v3 不會自動合併 vercel.json 的 headers／redirects，須在此顯式輸出。
+        {
+          src: '/(.*)',
+          headers: {
+            'X-Content-Type-Options': 'nosniff',
+            'Referrer-Policy': 'strict-origin-when-cross-origin',
+            'X-Frame-Options': 'SAMEORIGIN',
+            'Strict-Transport-Security': 'max-age=31536000; includeSubDomains',
+            'Permissions-Policy': 'camera=(), microphone=(), payment=()',
+          },
+          continue: true,
+        },
+        {
+          src: '/(.*)',
+          has: [{ type: 'host', value: 'moon-map-original.vercel.app' }],
+          headers: { 'X-Robots-Tag': 'noindex' },
+          continue: true,
+        },
+        {
+          src: '^/favicon\\.ico$',
+          status: 308,
+          headers: { Location: 'https://res.cloudinary.com/dvizdsv4m/image/upload/v1768744157/Enter-04_mfdlsz.webp' },
+        },
         // hash 靜態檔：immutable cache。
         // 放在 handle:'filesystem' 之前——該 phase 之後的規則只在 filesystem 沒命中時才檢查，
         // 放後面就看不到已存在的檔案了。
