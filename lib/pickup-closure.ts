@@ -84,6 +84,7 @@ export type PickupLeadTimeResult =
   | { valid: false; reason: 'too_far'; maxAdvanceDays: number; date: string }
 
 const DEFAULT_MIN_ADVANCE_DAYS = 3
+const DEFAULT_MAX_ADVANCE_DAYS = 30
 const MS_PER_DAY = 86_400_000
 
 const taipeiDateFormatter = new Intl.DateTimeFormat('en-CA', {
@@ -148,6 +149,15 @@ export function checkPickupLeadTime(
 }
 
 /**
+ * 計算台灣時區（Asia/Taipei）往後 offsetDays 天的 YYYY-MM-DD。
+ */
+export function getTaipeiDateKey(offsetDays = 0, now: Date = new Date()): string {
+  const todayKey = taipeiDateFormatter.format(now)
+  if (offsetDays === 0) return todayKey
+  return new Date(dateKeyToUtcDayMs(todayKey) + offsetDays * MS_PER_DAY).toISOString().slice(0, 10)
+}
+
+/**
  * 前端日曆用：取得最小提前預訂天數（設定還沒載入時回退 3 天）。
  */
 export function getEffectiveMinAdvanceDays(reservationRules: unknown): number {
@@ -156,9 +166,25 @@ export function getEffectiveMinAdvanceDays(reservationRules: unknown): number {
 }
 
 /**
- * 前端日曆用：設定還沒載入或缺 closed_days 時仍要擋週一；伺服器端則維持 fail-open。
+ * 前端日曆用：取得最晚可預訂天數（設定還沒載入時回退 30 天，且不小於最小提前天數）。
  */
-export function isPickupDateSelectable(dateKey: string, dailyCapacity: unknown, businessHours: unknown): boolean {
+export function getEffectiveMaxAdvanceDays(reservationRules: unknown): number {
+  const minDays = getEffectiveMinAdvanceDays(reservationRules)
+  const { maxAdvanceDays } = parseReservationLeadDays(reservationRules)
+  return Math.max(minDays, maxAdvanceDays ?? DEFAULT_MAX_ADVANCE_DAYS)
+}
+
+/**
+ * 前端日曆用：設定還沒載入或缺 closed_days 時仍要擋週一；伺服器端則維持 fail-open。
+ * 若有提供 fullDates（滿單日期集合），該日也不可選。
+ */
+export function isPickupDateSelectable(
+  dateKey: string,
+  dailyCapacity: unknown,
+  businessHours: unknown,
+  fullDates?: ReadonlySet<string>
+): boolean {
+  if (fullDates?.has(dateKey)) return false
   const hours = isPlainRecord(businessHours) ? businessHours : {}
   const closedDays = Array.isArray(hours.closed_days) ? hours.closed_days : DEFAULT_CLOSED_DAYS
   return !checkPickupDateClosure(dateKey, dailyCapacity, { ...hours, closed_days: closedDays }).closed

@@ -4,6 +4,7 @@ interface Props {
   selected: Date | null;
   onChange: (date: Date | null) => void;
   minDate: Date;
+  maxDate?: Date;
   filterDate: (date: Date) => boolean;
 }
 
@@ -32,7 +33,7 @@ const toKey = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.
 
 // chunk 載入失敗（離線、部署後舊 chunk 不存在）時的備援：原生日期欄位，規則同 minDate / filterDate。
 // 最終仍由伺服器端的日期檢查把關。
-const NativeDateInput: React.FC<Props> = ({ selected, onChange, minDate, filterDate }) => {
+const NativeDateInput: React.FC<Props> = ({ selected, onChange, minDate, maxDate, filterDate }) => {
   const [rejected, setRejected] = React.useState(false);
   return (
     <div style={{ width: '100%' }}>
@@ -41,13 +42,14 @@ const NativeDateInput: React.FC<Props> = ({ selected, onChange, minDate, filterD
         className="custom-datepicker-native"
         required
         min={toKey(minDate)}
+        max={maxDate ? toKey(maxDate) : undefined}
         value={selected ? toKey(selected) : ''}
         onChange={(e) => {
           const v = e.target.value;
           if (!v) { setRejected(false); onChange(null); return; }
           const [y, m, d] = v.split('-').map(Number);
           const date = new Date(y, m - 1, d);
-          const ok = date >= minDate && filterDate(date);
+          const ok = date >= minDate && (!maxDate || date <= maxDate) && filterDate(date);
           setRejected(!ok);
           onChange(ok ? date : null);
         }}

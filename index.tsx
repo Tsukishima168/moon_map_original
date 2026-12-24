@@ -42,7 +42,7 @@ import {
   type MenuItemId,
 } from './lib/menu-shared';
 import { trackMetaEvent } from './lib/meta-pixel';
-import { getEffectiveMinAdvanceDays, isPickupDateSelectable } from './lib/pickup-closure';
+import { getEffectiveMaxAdvanceDays, getEffectiveMinAdvanceDays, isPickupDateSelectable } from './lib/pickup-closure';
 import { STORE_LOCATION, STORE_RADIUS_METERS, distanceMeters } from './lib/store-location';
 import { CONFIG, MONO_FONT_STACK } from './src/config/site';
 import { SPOTIFY_PLAYLISTS } from './src/config/playlists';
@@ -779,19 +779,50 @@ const App = () => {
   const [showFortuneModal, setShowFortuneModal] = useState(false);
   const [currentFortune, setCurrentFortune] = useState<{ level: string; text: string } | null>(null);
 
+  const [fullPickupDates, setFullPickupDates] = useState<ReadonlySet<string>>(() => new Set());
+
+  // 打開結帳視窗時抓取最新滿單日期，讓日曆把滿單日變灰（只收日期陣列，不含訂單數；失敗時維持現狀）
+  useEffect(() => {
+    if (!showCheckoutConfirm) return;
+    const controller = new AbortController();
+    fetch('/api/map-order', { signal: controller.signal })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((payload) => {
+        if (!payload || !Array.isArray(payload.full_dates)) return;
+        const nextSet = new Set<string>(payload.full_dates.filter((d: unknown): d is string => typeof d === 'string'));
+        setFullPickupDates(nextSet);
+        setPickupDate((prev) => {
+          if (!prev) return prev;
+          const key = `${prev.getFullYear()}-${String(prev.getMonth() + 1).padStart(2, '0')}-${String(prev.getDate()).padStart(2, '0')}`;
+          if (!nextSet.has(key)) return prev;
+          setPickupTime('');
+          return null;
+        });
+      })
+      .catch(() => { /* 讀不到滿單清單時仍可照公休規則選日，送單由伺服器最終把關 */ });
+    return () => controller.abort();
+  }, [showCheckoutConfirm]);
+
   const leadDays = getEffectiveMinAdvanceDays(pickupSettings.reservationRules);
-  const pickupHint = leadDays > 0 ? `預訂請提前 ${leadDays} 天，實際日期以日曆為準` : '可取貨日期以日曆為準';
+  const maxLeadDays = getEffectiveMaxAdvanceDays(pickupSettings.reservationRules);
+  const pickupHint = leadDays > 0 ? `預訂請提前 ${leadDays} 天（最晚可訂 ${maxLeadDays} 天內），實際日期以日曆為準` : `最晚可訂 ${maxLeadDays} 天內，可取貨日期以日曆為準`;
   const getMinPickupDate = () => {
     const today = new Date();
     today.setHours(0, 0, 0, 0);
     today.setDate(today.getDate() + leadDays);
     return today;
   };
+  const getMaxPickupDate = () => {
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    today.setDate(today.getDate() + maxLeadDays);
+    return today;
+  };
 
-  // 決定哪些日期不可選 (灰底)
+  // 決定哪些日期不可選 (灰底：公休＋已滿單)
   const filterDate = (date: Date) => {
     const dateString = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
-    return isPickupDateSelectable(dateString, pickupSettings.dailyCapacity, pickupSettings.businessHours);
+    return isPickupDateSelectable(dateString, pickupSettings.dailyCapacity, pickupSettings.businessHours, fullPickupDates);
   };
 
   // Store UTM params on page load (not on checkout)
@@ -4193,6 +4224,7 @@ const App = () => {
                       });
                     }}
                     minDate={getMinPickupDate()}
+                    maxDate={getMaxPickupDate()}
                     filterDate={filterDate}
                   />
                   {checkoutFieldErrors.date && <p role="alert" style={CHECKOUT_FIELD_ERROR_STYLE}>{checkoutFieldErrors.date}</p>}

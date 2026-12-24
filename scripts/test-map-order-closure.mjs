@@ -28,7 +28,7 @@ const closureLib = await build({
   entryPoints: [new URL('../lib/pickup-closure.ts', import.meta.url).pathname],
   bundle: true, platform: 'node', format: 'esm', target: 'es2022', write: false,
 });
-const { isPickupDateSelectable } = await import(`data:text/javascript;base64,${Buffer.from(closureLib.outputFiles[0].text).toString('base64')}`);
+const { getEffectiveMaxAdvanceDays, isPickupDateSelectable } = await import(`data:text/javascript;base64,${Buffer.from(closureLib.outputFiles[0].text).toString('base64')}`);
 const {
   default: handler,
   extractPickupDay,
@@ -449,6 +449,74 @@ assert.ok(CLOSED_PICKUP_DATE_MESSAGE.length <= 200);
   assert.equal(tooSoon.res.statusCode, 400, 'handler must reject pickup_date earlier than min_advance_days');
   assert.match(tooSoon.res.body.error, /至少提前 3 天/);
   assert.equal(tooSoon.inserts.length, 0);
+}
+
+// ---------------------------------------------------------------------------
+// E. 前端日曆最晚天數（預設 30 天）與滿單日期變灰（GET /api/map-order 不暴露訂單數）
+// ---------------------------------------------------------------------------
+{
+  assert.equal(getEffectiveMaxAdvanceDays(null), 30, '未載入設定時最晚可預訂天數預設為 30 天');
+  assert.equal(getEffectiveMaxAdvanceDays({ min_advance_days: 3, max_advance_days: 45 }), 45);
+  assert.equal(getEffectiveMaxAdvanceDays({ min_advance_days: 40, max_advance_days: 30 }), 40, 'max 不得小於 min');
+
+  const fullSet = new Set(['2026-12-26']);
+  assert.equal(isPickupDateSelectable('2026-12-26', {}, OPENING_HOURS, fullSet), false, '滿單日期不可選');
+  assert.equal(isPickupDateSelectable('2026-12-27', {}, OPENING_HOURS, fullSet), true, '未滿單營業日可選');
+
+  // GET /api/map-order 回傳滿單日期清單，不得夾帶 current_count / limit_count
+  const makeGetClient = (rpcResult) => ({
+    from: () => ({
+      select: () => ({
+        in: async () => ({
+          data: [
+            ...PROD_SETTINGS_ROWS,
+            { setting_key: 'reservation_rules', setting_value: { min_advance_days: 3, max_advance_days: 30 } },
+          ],
+          error: null,
+        }),
+      }),
+    }),
+    rpc: async (fn, params) => {
+      assert.equal(fn, 'get_available_dates');
+      assert.equal(params.delivery_method_param, 'pickup');
+      return rpcResult;
+    },
+  });
+
+  globalThis.__MAP_ORDER_TEST_CLIENT__ = makeGetClient({
+    data: [
+      { date: '2026-12-27', available: true, current_count: 2, limit_count: 8 },
+      { date: '2026-12-28', available: false, reason: '已額滿', current_count: 8, limit_count: 8 },
+      { date: 'invalid-date', available: false },
+    ],
+    error: null,
+  });
+  const headers = {};
+  const res = {
+    statusCode: 200,
+    body: null,
+    setHeader(k, v) { headers[k.toLowerCase()] = v; },
+    status(c) { this.statusCode = c; return this; },
+    json(b) { this.body = b; return this; },
+  };
+  await handler({ method: 'GET', headers: {} }, res);
+  assert.equal(res.statusCode, 200);
+  assert.deepEqual(res.body, { full_dates: ['2026-12-28'] });
+  assert.ok(!JSON.stringify(res.body).includes('current_count'), '不可對外洩漏訂單數');
+  assert.ok(headers['cache-control']?.includes('s-maxage=30'));
+
+  // RPC 失敗時 fail-open 回空陣列
+  globalThis.__MAP_ORDER_TEST_CLIENT__ = makeGetClient({ data: null, error: { message: 'rpc down' } });
+  const fallbackRes = {
+    statusCode: 200,
+    body: null,
+    setHeader() {},
+    status(c) { this.statusCode = c; return this; },
+    json(b) { this.body = b; return this; },
+  };
+  await handler({ method: 'GET', headers: {} }, fallbackRes);
+  assert.equal(fallbackRes.statusCode, 200);
+  assert.deepEqual(fallbackRes.body, { full_dates: [] });
 }
 
 console.log('Map order closure: server rejects special_dates=0 / special_closures / closed_days weekday and reservation_rules lead-time violations before pricing, accepts normal days, special_dates!=0, missing settings and settings-read failure (fail-open); malformed pickup_date (trailing chars, timezone suffix, nonexistent day) is a 400 before settings are read; weekday is timezone-independent (5 TZs); no DB or network accessed.');

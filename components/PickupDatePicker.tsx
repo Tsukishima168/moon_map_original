@@ -12,14 +12,16 @@ interface PickupDatePickerProps {
   selected: Date | null;
   onChange: (date: Date | null) => void;
   minDate: Date;
+  maxDate?: Date;
   filterDate: (date: Date) => boolean;
 }
 
-const PickupDatePicker: React.FC<PickupDatePickerProps> = ({ selected, onChange, minDate, filterDate }) => (
+const PickupDatePicker: React.FC<PickupDatePickerProps> = ({ selected, onChange, minDate, maxDate, filterDate }) => (
   <DatePicker
     selected={selected}
     onChange={onChange}
     minDate={minDate}
+    maxDate={maxDate}
     filterDate={filterDate}
     locale="zh-TW"
     dateFormat="yyyy-MM-dd（EEEEE）"

@@ -1,10 +1,13 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { lastmods, pageText, stampSitemap } from './sitemap-lastmod.mjs';
+import { lastmods, pageText, stampSitemap, taipeiToday } from './sitemap-lastmod.mjs';
 
 const page = (text, extra = '') => `<html><head><title>T</title><meta name="description" content="D"></head><body><nav>${extra}</nav><p>${text}</p><script>${extra}</script></body></html>`;
 assert.equal(pageText(page('內容', 'a')), pageText(page('內容', 'b')), '選單與程式碼不算內容');
+assert.equal(pageText(`<title>T</title><meta name='description' content='單引號'><body>內文</body>`), 'T | 單引號 | 內文', '單引號 description 也要納入');
 assert.notEqual(pageText(page('甲')), pageText(page('乙')));
+assert.equal(taipeiToday(new Date('2026-12-24T16:30:00Z')), '2026-12-25', '台灣時間 00:30 應為隔日');
+assert.equal(taipeiToday(new Date('2026-12-24T15:59:59Z')), '2026-12-24', '台灣時間 23:59 應為當日');
 
 const O = 'https://example.test';
 const entry = (path, date) => `<url><loc>${O}${path}</loc>${date ? `<lastmod>${date}</lastmod>` : ''}</url>`;
