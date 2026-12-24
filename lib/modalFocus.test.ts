@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
   getModalFocusableElements,
+  getModalGroupTabTarget,
   getModalTabWrapTarget,
   isModalDismissKey,
 } from './modalFocus.ts';
@@ -48,6 +49,21 @@ test('wraps Tab at both modal boundaries without moving interior focus', () => {
   assert.equal(getModalTabWrapTarget(elements, {}, true), last);
   assert.equal(getModalTabWrapTarget(elements, null, false), first);
   assert.equal(getModalTabWrapTarget([], null, false), null);
+});
+
+test('walks from the modal to the block beside it and back', () => {
+  const [first, middle, last, clear, checkout] = [{}, {}, {}, {}, {}];
+  const groups = [[first, middle, last], [clear, checkout]];
+  assert.equal(getModalGroupTabTarget(groups, middle, false), null);
+  assert.equal(getModalGroupTabTarget(groups, last, false), clear);
+  assert.equal(getModalGroupTabTarget(groups, clear, false), null);
+  assert.equal(getModalGroupTabTarget(groups, checkout, false), first);
+  assert.equal(getModalGroupTabTarget(groups, first, true), checkout);
+  assert.equal(getModalGroupTabTarget(groups, clear, true), last);
+  assert.equal(getModalGroupTabTarget(groups, null, false), first);
+  // 購物車是空的：跟一般視窗一樣只在卡片裡繞
+  assert.equal(getModalGroupTabTarget([[first, last], []], last, false), first);
+  assert.equal(getModalGroupTabTarget([[], []], null, false), null);
 });
 
 test('only Escape dismisses a modal', () => {

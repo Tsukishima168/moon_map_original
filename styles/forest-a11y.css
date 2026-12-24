@@ -18,6 +18,11 @@ html :focus-visible {
   outline-offset: 2px;
 }
 
+/* 視窗本身只是接住焦點，不畫外框；裡面的按鈕、欄位照常顯示焦點 */
+[role="dialog"][tabindex="-1"]:focus {
+  outline: none;
+}
+
 /* 深色面：焦點環改柔金 */
 .season04-hero-copy,
 .season04-menu-copy,
