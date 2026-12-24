@@ -16,7 +16,7 @@ export const MenuPageHeader = ({ pickupHint, onBrowse }: MenuPageHeaderProps) =>
       <div>
         <span className="font-mono season04-menu-kicker">DESSERT MENU · SEASON 04</span>
         <h1>甜點目錄</h1>
-        <p>選好口味與規格，再到 LINE 確認預訂。今天想帶走？請先打電話或用 LINE 問店員現貨。</p>
+        <p>想先問店員，用 LINE 訂：選好口味與規格，送出後在 LINE 和店員確認。今天想帶走？請先打電話或用 LINE 問現貨。</p>
         <p className="season04-menu-info">
           {CONFIG.LINKS.address_text}<br />
           {CONFIG.LINKS.hours_text}<br />
