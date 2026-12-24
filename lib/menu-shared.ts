@@ -33,6 +33,18 @@ const toNumericPrice = (price: number | string) => {
   return Number.isFinite(parsed) ? parsed : NaN;
 };
 
+/**
+ * 同一種甜點的規格一律由小到大（依價格，和商城一樣）。
+ * 點一下就會加入清單，順序不一致容易選錯尺寸。沒有價格的（例：時價）排最後；同價維持原順序。
+ */
+export function sortPricesSmallToLarge<T extends { price: number | string }>(prices: readonly T[]): T[] {
+  const rank = (variant: T) => {
+    const value = toNumericPrice(variant.price);
+    return value > 0 ? value : Number.MAX_SAFE_INTEGER;
+  };
+  return [...prices].sort((a, b) => rank(a) - rank(b));
+}
+
 const formatPrice = (price: number | string) => {
   if (typeof price === 'string' && price.trim().startsWith('$')) return price;
   const numericPrice = toNumericPrice(price);

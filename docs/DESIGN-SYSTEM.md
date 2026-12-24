@@ -146,6 +146,9 @@ Playwright 以 `object-fit`／`object-position` 換算每個角色與烤字的�
 - `/menu` 以奶油白商品卡為主，綠色只用於頁首、分類層級、選取狀態與 CTA。
 - 首頁與 `/menu` 各有一個 `<main>`（`.season04-main`，包住整個頁面內容）；rail 在 `<main>` 外。
 - toast（`uiNotice`）在 rail 下方 12px（`top: calc(var(--ku-rail-height) + 12px)`），深綠底、柔金細框。
+- 購物列（`.map-cart-bar`）深綠底、柔金主按鈕。「已加入…」直接換掉列上的文字 2.5 秒，不另外浮出一塊；`.map-cart-feedback` 只給讀屏。
+- 規格按鈕一律由小到大（`sortPricesSmallToLarge`，依價格），和商城一致；提示文字把規格放在品名前面。
+- 「甜點目錄」以中文為主，英文 DESSERT MENU 每頁只留一次（首頁主圖、`/menu` 頁首）。
 
 ## 共用導覽（Kiwimu Universe rail）
 
