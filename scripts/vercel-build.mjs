@@ -153,13 +153,11 @@ writeFileSync(
           src: `/api/${route}`,
           dest: `/api/${route}`,
         })),
-        // SPA fallback：排除 /assets/ 開頭的路徑——缺檔的 /assets/* 要回 404，
-        // 不能回 index.html（HTML 被當成 JS／圖片，還可能被快取）。
-        // /assets/ 底下沒有任何前端路由（SPA 路徑只有 / 與 /menu）。
+        // 前端只有 / 與 /menu 兩頁：/ 由 filesystem 送 index.html，其餘不存在的網址（含缺檔的 /assets/*）回 404 頁。
         { handle: 'filesystem' },
-        // /menu 有自己的 HTML（上面的 Prerender Function），要排在 SPA fallback 之前
-        { src: '^/menu/?$', dest: '/menu' },
-        { src: '^/(?!assets/).*$', dest: '/index.html' },
+        // /menu 有自己的 HTML（上面的 Prerender Function），大小寫都可以（和前端判斷一致）
+        { src: '^/[Mm][Ee][Nn][Uu]/?$', dest: '/menu' },
+        { src: '^/.*$', status: 404, dest: '/404.html' },
       ],
     },
     null,

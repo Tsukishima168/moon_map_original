@@ -6,12 +6,13 @@ import { existsSync, readFileSync } from 'node:fs'
 const OUT = new URL('../.vercel/output/', import.meta.url)
 const json = (path) => JSON.parse(readFileSync(new URL(path, OUT), 'utf8'))
 
-// 路由：/menu 與 /menu/ 要在 SPA fallback 之前導到函式
+// 路由：/menu 導到函式；其餘找不到的網址回 404 頁
 const { routes } = json('config.json')
 const afterFilesystem = routes.slice(routes.findIndex((route) => route.handle === 'filesystem') + 1)
-for (const path of ['/menu', '/menu/']) {
-  assert.equal(afterFilesystem.find((route) => new RegExp(route.src).test(path)).dest, '/menu')
-}
+const routeFor = (path) => afterFilesystem.find((route) => new RegExp(route.src).test(path))
+for (const path of ['/menu', '/menu/', '/Menu']) assert.equal(routeFor(path).dest, '/menu')
+for (const path of ['/no-such-page', '/menu/x', '/assets/missing.js']) assert.deepEqual([routeFor(path).status, routeFor(path).dest], [404, '/404.html'])
+assert.ok(existsSync(new URL('static/404.html', OUT)) && existsSync(new URL('static/index.html', OUT)))
 
 // Prerender 設定：檔名對得上、參數共用快取、會過期
 const prerender = json('functions/menu.prerender-config.json')
