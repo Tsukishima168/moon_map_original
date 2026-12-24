@@ -405,6 +405,33 @@ body {
   max-width: 480px;
   font-size: clamp(1.55rem, 4vw, 2.3rem);
   line-height: 1.35;
+  word-break: keep-all; /* 只在空白處換行，不拆開「你幾點來的」 */
+}
+
+/* 平板與電腦：Kiwimu 在左、時段按鈕在右。journey-desktop（2400×973）高度固定 720px、寬 1776px，
+   Kiwimu 佔圖寬 39.5%–49%；靠右再推 414px，圖上印的 JOURNEY 字樣剛好出框，
+   Kiwimu 右緣永遠離右邊約 492px，所以按鈕欄不能寬過 440px。結果卡長出來時圖不放大，往下接純色。 */
+@media (min-width: 768px) {
+  .season04-journey {
+    background-size: auto 720px !important;
+    background-position: calc(100% + 414px) 0 !important;
+    background-repeat: no-repeat;
+  }
+
+  .season04-journey-overlay {
+    background: linear-gradient(180deg, rgba(22, 38, 24, 0.5) 0, rgba(22, 38, 24, 0.12) 260px, rgba(22, 38, 24, 0.12) 560px, var(--window-forest-deep) 720px) !important;
+  }
+
+  .season04-journey-content {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 440px;
+    gap: 0 20px;
+    min-height: 640px;
+  }
+
+  .season04-journey-content > div:last-child {
+    align-self: center;
+  }
 }
 
 .season04-journey .state-btn {
@@ -668,7 +695,8 @@ body {
    素材 pause-desktop（2200×1825）烤有「Kiwimu©」字標（y≈90–190）與「PAUSE」大字（y≈1500–1790），
    Kiwimu 本體 x≈920–1445、y≈700–1335，臉部 x≈1030–1295、y≈860–1020。
    ≥520：兩欄，圖片欄以「高度的 170%」置放（可見原圖 y≈333–1407，不含兩處烤字、含整隻 Kiwimu）；
-   <520：上下堆疊，改用 pause-mobile 直式圖（aspect 2:1，object-position 50% 76%）。 */
+   <520：上下堆疊，改用 pause-mobile 直式圖（900×1350）。Kiwimu 本體 y≈632–1196，高度約為圖寬的 63%，
+   所以圖框不能扁於 7:5，否則一定切到頭或腳（2026-12-24）。 */
 .season04-menu-header {
   position: relative;
   display: grid;
@@ -973,12 +1001,17 @@ body {
   }
 
   .season04-journey {
-    min-height: 820px !important;
+    min-height: 0 !important;
     padding: 30px 18px !important;
     border-radius: 24px !important;
     /* 預設 webp；下方 @supports 改用 avif（理由同桌機規則）。 */
     background-image: url('/assets/season-04/journey-mobile.webp') !important;
-    background-position: center !important;
+    /* 標題在上、Kiwimu 在中間、按鈕在下。journey-mobile（900×1350）裡 Kiwimu 佔圖高 44%–74%，
+       圖寬固定為 --scene、往上移 18%：Kiwimu 落在 .48–.93 個 --scene，標題區撐到它的腳下才放按鈕。 */
+    --scene: max(100vw - 32px, 440px);
+    background-size: var(--scene) auto !important;
+    background-position: 0 calc(var(--scene) * -.18) !important;
+    background-repeat: no-repeat;
   }
 
   @supports (background-image: image-set(url("a.avif") type("image/avif"))) {
@@ -991,11 +1024,11 @@ body {
   }
 
   .season04-journey-overlay {
-    background: linear-gradient(0deg, rgba(22, 38, 24, 0.88) 0%, rgba(22, 38, 24, 0.2) 76%) !important;
+    background: linear-gradient(180deg, rgba(22, 38, 24, 0.72) 0, rgba(22, 38, 24, 0.08) calc(var(--scene) * .46), rgba(22, 38, 24, 0.08) calc(var(--scene) * .88), var(--window-forest-deep) calc(var(--scene) * 1.28)) !important;
   }
 
-  .season04-journey > div:nth-of-type(2) {
-    margin-top: auto;
+  .season04-journey-heading {
+    min-height: calc(var(--scene) * .95 - 30px);
   }
 
   .season04-pause-visual {
@@ -1094,7 +1127,8 @@ body {
 .season04-menu-page .menu-category-toggle { scroll-margin-top: 78px; }
 @media (max-width: 519px) {
   .season04-menu-header { margin-bottom: 10px; }
-  .season04-menu-art { aspect-ratio: 2 / 1; }
+  .season04-menu-art { aspect-ratio: 7 / 5; }
+  .season04-menu-art img { object-position: 50% 85%; }
   .season04-menu-copy { padding: 16px; gap: 10px; }
   .season04-menu-header h1 { margin-top: 3px; }
   .season04-menu-header p { margin-top: 6px; }

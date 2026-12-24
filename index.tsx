@@ -4,6 +4,7 @@ import StoreVisitProofPanel from './components/StoreVisitProofPanel';
 import React, { useState, useEffect, useRef } from 'react';
 import { createRoot } from 'react-dom/client';
 import LazyPickupDatePicker from './components/LazyPickupDatePicker';
+import ModalCard from './components/ModalCard';
 import KiwimuUniverseRail, { readSupabaseLoginStatus } from './components/KiwimuUniverseRail';
 import './styles/kiwimu-universe.css';
 import './styles/window-plan.css';
@@ -2813,9 +2814,12 @@ const App = () => {
             zIndex: 1
           }}></div>
 
-          <div style={{ position: 'relative', zIndex: 2 }}>
-            <div className="font-mono season04-act-label">02 / JOURNEY</div>
-            <h2 className="font-mono" style={{ color: 'white', marginBottom: '20px', textShadow: '0 2px 4px rgba(0,0,0,0.5)' }}>沿著綠光走 / 你幾點來的</h2>
+          <div className="season04-journey-content" style={{ position: 'relative', zIndex: 2 }}>
+            {/* 標題與按鈕的位置都為了讓 Kiwimu 完整露出：手機上下排、電腦左右排（window-plan.css） */}
+            <div className="season04-journey-heading">
+              <div className="font-mono season04-act-label">02 / JOURNEY</div>
+              <h2 className="font-mono" style={{ color: 'white', marginBottom: '20px', textShadow: '0 2px 4px rgba(0,0,0,0.5)' }}>沿著綠光走 / 你幾點來的</h2>
+            </div>
             <div style={{ display: 'flex', flexDirection: 'column', gap: '15px' }}>
               <button
                 className={`state-btn ${selectedState === 'noon' ? 'selected' : ''}`}
@@ -3740,7 +3744,7 @@ const App = () => {
       {/* DISCOVER PROGRESS MODAL (M1) */}
       {showDiscoverModal && (
         <div className="modal-overlay" onClick={() => setShowDiscoverModal(false)} style={{ zIndex: 1000 }}>
-          <div className="modal-card" onClick={e => e.stopPropagation()} style={{ maxWidth: '400px', backgroundColor: 'rgba(255,255,255,0.85)', backdropFilter: 'blur(20px)' }}>
+          <ModalCard className="modal-card" label="找尋彩蛋" onClose={() => setShowDiscoverModal(false)} style={{ maxWidth: '400px', backgroundColor: 'rgba(255,255,255,0.85)', backdropFilter: 'blur(20px)' }}>
             <div className="modal-header" style={{ border: 'none', paddingBottom: 0 }}>
               <div className="font-mono" style={{ fontSize: '0.8rem', color: CONFIG.BRAND_COLORS.grayText }}>PROGRESS</div>
               <button type="button" aria-label="關閉視窗" className="close-btn" onClick={() => setShowDiscoverModal(false)}>×</button>
@@ -3798,7 +3802,7 @@ const App = () => {
                 })}
               </div>
             </div>
-          </div>
+          </ModalCard>
         </div>
       )}
 
@@ -3843,7 +3847,7 @@ const App = () => {
       {
         showMenu && (
           <div className="modal-overlay season04-menu-modal" onClick={() => setShowMenu(false)}>
-            <div className="modal-card season04-menu-modal-card" onClick={e => e.stopPropagation()}>
+            <ModalCard className="modal-card season04-menu-modal-card" label="甜點目錄" onClose={() => setShowMenu(false)} companionSelector=".map-cart-bar">
               <div className="modal-header">
                 <div>
                   <div className="font-mono" style={{ fontSize: '0.8rem', color: CONFIG.BRAND_COLORS.grayText }}>DESSERT MENU</div>
@@ -3867,7 +3871,7 @@ const App = () => {
                   menuBodyContent
                 )}
               </div>
-            </div>
+            </ModalCard>
           </div>
         )
       }
@@ -3880,9 +3884,9 @@ const App = () => {
             onClick={() => setShowEasterEgg(false)}
             style={{ zIndex: 3500, background: 'rgba(0,0,0,0.4)', backdropFilter: 'blur(10px)' }}
           >
-            <div
+            <ModalCard
               className="result-card"
-              onClick={e => e.stopPropagation()}
+              label="彩蛋" onClose={() => setShowEasterEgg(false)}
               style={{
                 maxWidth: '420px',
                 background: 'rgba(255, 255, 255, 0.95)',
@@ -4000,7 +4004,7 @@ const App = () => {
               >
                 繼續探索 ✨
               </button>
-            </div>
+            </ModalCard>
           </div>
         )
       }
@@ -4011,9 +4015,9 @@ const App = () => {
         showStory && (
           <div className="modal-overlay" onClick={() => setShowStory(false)} style={{ zIndex: 3000, background: 'rgba(255,255,255,0.4)', backdropFilter: 'blur(4px)' }}>
             {/* Story Modal - Glassmorphism Style */}
-            <div
+            <ModalCard
               className="result-card"
-              onClick={e => e.stopPropagation()}
+              label="Kiwimu 的故事" onClose={() => setShowStory(false)}
               style={{
                 maxWidth: '400px',
                 border: '1px solid rgba(255,255,255,0.8)',
@@ -4067,7 +4071,7 @@ const App = () => {
               >
                 CLOSE DIARY
               </button>
-            </div>
+            </ModalCard>
           </div>
         )
       }
@@ -4076,7 +4080,7 @@ const App = () => {
       {
         showCheckoutConfirm && (
           <div className="modal-overlay" onClick={closeCheckoutForm} style={{ zIndex: 3000 }}>
-            <div className="modal-card" onClick={e => e.stopPropagation()} style={{ maxWidth: '500px', zIndex: 3001, background: '#fff' }}>
+            <ModalCard className="modal-card" label="訂購確認" onClose={closeCheckoutForm} returnFocusSelector="[data-checkout-trigger]" style={{ maxWidth: '500px', zIndex: 3001, background: '#fff' }}>
               <div className="modal-header" style={{ background: CONFIG.BRAND_COLORS.forestGold }}>
                 <h3 className="font-mono" style={{ margin: 0 }}>訂購確認 Check Order</h3>
                 <button type="button" aria-label="關閉視窗" className="close-btn" onClick={closeCheckoutForm}>×</button>
@@ -4304,7 +4308,7 @@ const App = () => {
                 </button>
                 </div>
               </div>
-            </div>
+            </ModalCard>
           </div>
         )
       }
@@ -4313,7 +4317,7 @@ const App = () => {
       {
         showDesktopOrderSuccess && (
           <div className="modal-overlay" onClick={() => setShowDesktopOrderSuccess(false)} style={{ zIndex: 3000 }}>
-            <div className="modal-card" onClick={e => e.stopPropagation()} style={{ maxWidth: '500px', zIndex: 3001, background: '#fff' }}>
+            <ModalCard className="modal-card" label={orderUnconfirmed ? '訂單已送出，待門市確認' : '訂單已建立'} onClose={() => setShowDesktopOrderSuccess(false)} style={{ maxWidth: '500px', zIndex: 3001, background: '#fff' }}>
               <div className="modal-header" style={{ background: CONFIG.BRAND_COLORS.forestGold }}>
                 <h3 className="font-mono" style={{ margin: 0 }}>{orderUnconfirmed ? '📨 訂單已送出・待門市確認' : '✅ 訂單已建立 Order Confirmed'}</h3>
                 <button type="button" aria-label="關閉視窗" className="close-btn" onClick={() => setShowDesktopOrderSuccess(false)}>×</button>
@@ -4416,7 +4420,7 @@ const App = () => {
                   完成付款後，我們會盡快與您確認訂單！
                 </div>
               </div>
-            </div>
+            </ModalCard>
           </div>
         )
       }
@@ -4425,7 +4429,7 @@ const App = () => {
       {
         showValentineModal && (
           <div className="modal-overlay" onClick={() => setShowValentineModal(false)} style={{ zIndex: 3000 }}>
-            <div className="modal-card" onClick={e => e.stopPropagation()} style={{ maxWidth: '450px', zIndex: 3001 }}>
+            <ModalCard className="modal-card" label="隱藏彩蛋" onClose={() => setShowValentineModal(false)} style={{ maxWidth: '450px', zIndex: 3001 }}>
               <div
                 className="modal-header"
                 style={{
@@ -4578,7 +4582,7 @@ const App = () => {
                   LIMITED QUANTITY
                 </div>
               </div>
-            </div>
+            </ModalCard>
           </div>
         )
       }
@@ -4587,7 +4591,7 @@ const App = () => {
       {
         showVipModal && (
           <div className="modal-overlay" onClick={() => setShowVipModal(false)} style={{ zIndex: 3000 }}>
-            <div className="modal-card" onClick={e => e.stopPropagation()} style={{ maxWidth: '400px', zIndex: 3001 }}>
+            <ModalCard className="modal-card" label="島民專屬" onClose={() => setShowVipModal(false)} style={{ maxWidth: '400px', zIndex: 3001 }}>
               <div
                 className="modal-header"
                 style={{
@@ -4635,7 +4639,7 @@ const App = () => {
                   </p>
                 </div>
               </div>
-            </div>
+            </ModalCard>
           </div >
         )
       }
@@ -4646,7 +4650,7 @@ const App = () => {
       {
         showFortuneModal && currentFortune && (
           <div className="modal-overlay" onClick={() => setShowFortuneModal(false)} style={{ zIndex: 3000 }}>
-            <div className="modal-card" onClick={e => e.stopPropagation()} style={{ maxWidth: '420px', zIndex: 3001 }}>
+            <ModalCard className="modal-card" label="今日籤詩" onClose={() => setShowFortuneModal(false)} style={{ maxWidth: '420px', zIndex: 3001 }}>
               <div
                 className="modal-header"
                 style={{
@@ -4747,7 +4751,7 @@ const App = () => {
 
                 <p style={{ fontSize: '0.75rem', color: 'rgba(245, 240, 232, 0.75)', marginTop: '12px' }}>每日一籤 · 明晚再來試試運氣</p>
               </div>
-            </div>
+            </ModalCard>
           </div>
         )
       }
@@ -4756,7 +4760,7 @@ const App = () => {
       {
         showRedEnvelopeModal && (
           <div className="modal-overlay" onClick={() => setShowRedEnvelopeModal(false)} style={{ zIndex: 3000 }}>
-            <div className="modal-card" onClick={e => e.stopPropagation()} style={{ maxWidth: '450px', zIndex: 3001 }}>
+            <ModalCard className="modal-card" label="新年紅包" onClose={() => setShowRedEnvelopeModal(false)} style={{ maxWidth: '450px', zIndex: 3001 }}>
               <div
                 className="modal-header"
                 style={{
@@ -4789,7 +4793,7 @@ const App = () => {
                 </p>
 
               </div>
-            </div>
+            </ModalCard>
           </div>
         )
       }
@@ -4798,7 +4802,7 @@ const App = () => {
       {
         showGoldCoinModal && (
           <div className="modal-overlay" onClick={() => setShowGoldCoinModal(false)} style={{ zIndex: 3000 }}>
-            <div className="modal-card" onClick={e => e.stopPropagation()} style={{ maxWidth: '450px', zIndex: 3001 }}>
+            <ModalCard className="modal-card" label="招財金幣" onClose={() => setShowGoldCoinModal(false)} style={{ maxWidth: '450px', zIndex: 3001 }}>
               <div
                 className="modal-header"
                 style={{
@@ -4831,7 +4835,7 @@ const App = () => {
                 </p>
 
               </div>
-            </div>
+            </ModalCard>
           </div>
         )
       }
@@ -4840,7 +4844,7 @@ const App = () => {
       {
         showLogin && (
           <div className="modal-overlay" onClick={() => setShowLogin(false)} style={{ zIndex: 2000 }}>
-            <div className="modal-card" onClick={e => e.stopPropagation()} style={{ maxWidth: '400px', padding: '0', zIndex: 2001 }}>
+            <ModalCard className="modal-card" label="登島手續" onClose={() => setShowLogin(false)} style={{ maxWidth: '400px', padding: '0', zIndex: 2001 }}>
               <div className="modal-header">
                 <h3 className="font-mono">登島手續：領取島民狀態</h3>
                 <button type="button" aria-label="關閉視窗" className="close-btn" onClick={() => setShowLogin(false)}>×</button>
@@ -4888,7 +4892,7 @@ const App = () => {
                   </p>
                 )}
               </div>
-            </div>
+            </ModalCard>
           </div>
         )
       }
@@ -4897,7 +4901,7 @@ const App = () => {
       {
         showProfile && user && (
           <div className="modal-overlay" onClick={() => setShowProfile(false)} style={{ zIndex: 2000 }}>
-            <div className="modal-card" onClick={e => e.stopPropagation()} style={{ maxWidth: '420px', padding: '0', zIndex: 2001 }}>
+            <ModalCard className="modal-card" label="島民檔案" onClose={() => setShowProfile(false)} style={{ maxWidth: '420px', padding: '0', zIndex: 2001 }}>
               <div className="modal-header">
                 <h3 className="font-mono">🌙 島民檔案 RESIDENT PROFILE</h3>
                 <button type="button" aria-label="關閉視窗" className="close-btn" onClick={() => setShowProfile(false)}>×</button>
@@ -5003,7 +5007,7 @@ const App = () => {
                   </a>
                 </div>
               </div>
-            </div>
+            </ModalCard>
           </div>
         )
       }
@@ -5034,7 +5038,7 @@ const App = () => {
             </div>
             <div style={{ display: 'flex', gap: '10px' }}>
               <button onClick={clearCart} style={{ fontSize: '0.8rem', textDecoration: 'underline', color: 'inherit', background: 'none', border: 'none', cursor: 'pointer' }}>清空</button>
-              <button onClick={handleCheckout} style={{
+              <button data-checkout-trigger onClick={handleCheckout} style={{
                 background: 'white',
                 color: CONFIG.BRAND_COLORS.emotionBlack,
                 padding: '8px 20px',
