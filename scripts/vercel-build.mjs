@@ -37,6 +37,8 @@ mkdirSync(`${OUT}/functions`, { recursive: true })
 // ── 3. 複製靜態檔案 ──────────────────────────────────────────────────────────
 cpSync('dist', `${OUT}/static`, { recursive: true })
 console.log('✓ Static assets copied')
+// 首頁填上真正的更新日期；/menu 內容來自資料庫，不寫日期。
+execSync(`node scripts/sitemap-lastmod.mjs ${OUT}/static`, { stdio: 'inherit' })
 
 const menuPayload = await fetchMenuPayload()
 
