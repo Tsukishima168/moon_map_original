@@ -24,7 +24,7 @@ const stubAdminClient = {
 
 const { getAvailabilityState, isSeasonalWindow } = await bundle('../lib/menu-availability.ts');
 const { fetchCanonicalMenuSnapshot } = await bundle('../api/_utils/menu-source.ts', [stubAdminClient]);
-const { buildMenuFromSharedCategories } = await bundle('../lib/menu-shared.ts');
+const { buildMenuFromSharedCategories, sortPricesSmallToLarge } = await bundle('../lib/menu-shared.ts');
 
 // 1. getAvailabilityState
 const NOW = Date.parse('2026-11-20T00:00:00+08:00');
@@ -98,6 +98,16 @@ globalThis.__MENU_TEST_CLIENT__ = stubClient(tables);
   assert.deepEqual(mixedNames.slice(2), baseline);
   assert.equal(mixed[0].seasonal, true);
   assert.equal('seasonal' in mixed[2], false);
+}
+
+// 3b. 規格由小到大：點一下就會加入清單，順序不一致容易選錯尺寸
+{
+  const specs = (prices) => sortPricesSmallToLarge(prices).map((p) => p.spec);
+  assert.deepEqual(specs([{ spec: '九吋', price: '$1,990' }, { spec: '單片', price: '$220' }, { spec: '六吋', price: '$1,100' }]), ['單片', '六吋', '九吋']);
+  assert.deepEqual(specs([{ spec: '冰', price: 150 }, { spec: '熱', price: 150 }]), ['冰', '熱'], '同價維持原順序');
+  assert.deepEqual(specs([{ spec: '訂製', price: '時價' }, { spec: '六吋', price: 1100 }]), ['六吋', '訂製'], '沒有價格的排最後');
+  const { readFileSync } = await import('node:fs');
+  assert.ok(readFileSync(new URL('../index.tsx', import.meta.url), 'utf8').includes('prices: sortPricesSmallToLarge(item.prices || [])'), '畫面用的菜單要先排過規格');
 }
 
 // 4. /api/menu handler：seasonal.active 以實際輸出的品項為準（真的 public/menu.json 當分類清單）

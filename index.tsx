@@ -35,6 +35,7 @@ import {
 } from './lib/map-order-client';
 import {
   attachMenuItemIds,
+  sortPricesSmallToLarge,
   getMenuCatalogEntry,
   hasRenderableMenu,
   type MenuCategory,
@@ -189,7 +190,7 @@ function normalizeMenuCategories(categories: MenuCategory[]) {
       name: item.name,
       image: resolveMenuItemImage(item.name, item.image),
       description: item.description,
-      prices: item.prices || [],
+      prices: sortPricesSmallToLarge(item.prices || []),
       ...(item.seasonal === true ? { seasonal: true } : {}),
     })),
   }));
@@ -1115,7 +1116,8 @@ const App = () => {
         quantity: 1
       }]
     });
-    setCartToast({ message: `已加入 1 份 ${itemName}（${spec}）` });
+    // 規格放前面：窄螢幕字太長被截掉時，至少看得到加的是哪個尺寸
+    setCartToast({ message: `已加入 ${spec} 1 份：${itemName}` });
     setCart(prev => {
       const existingIndex = prev.findIndex(i => i.name === itemName && i.spec === spec);
 
@@ -2208,7 +2210,7 @@ const App = () => {
 
       <section className="season04-menu-curation" aria-label="甜點目錄策展說明">
         <div className="font-mono season04-menu-curation-kicker">
-          CURATION / DESSERT MENU
+          本季策展
         </div>
         <h3>甜點不是被陳列，是被光慢慢養出來。</h3>
         <p>
@@ -2583,8 +2585,9 @@ const App = () => {
               <img src="/assets/logo-chinese.png" alt="Moon Moon Dessert" decoding="async" style={{ maxWidth: '280px', height: 'auto', filter: 'brightness(0)' }} />
             </picture>
             <h1 style={{ fontSize: '2rem', lineHeight: '1.2', fontWeight: 700, margin: 0, opacity: 0.8 }}>
-              Dessert Menu
+              甜點目錄
             </h1>
+            <span className="font-mono season04-hero-en">DESSERT MENU</span>
           </div>
 
           <p className="season04-hero-tagline" style={{ color: CONFIG.BRAND_COLORS.grayText, marginBottom: '40px', position: 'relative' }}>
@@ -2640,7 +2643,7 @@ const App = () => {
               <span className="font-mono text-yellow" style={{ fontSize: '0.75rem' }}>02 // ORDER NOW</span>
               <strong style={{ display: 'block', fontSize: '1.05rem', marginTop: '6px' }}>我想帶走甜點 (預訂取貨)</strong>
             </div>
-            <span>↗</span>
+            <span>→</span>
           </button>
           <button className="btn-entry" onClick={() => {
             track('click_hero_music');
@@ -2692,7 +2695,7 @@ const App = () => {
               <span className="font-mono text-yellow" style={{ fontSize: '0.75rem' }}>05 // DISCOVER</span>
               <strong style={{ display: 'block', fontSize: '1.05rem', marginTop: '6px' }}>找尋彩蛋 ({foundEggs.length}/9)</strong>
             </div>
-            <span>↗</span>
+            <span>→</span>
           </button>
           </div>
           {/* 放在卡片格線外：格線是 2×2＋最後一張滿版，多一張卡就會跑版。 */}
@@ -2701,7 +2704,7 @@ const App = () => {
 
         {/* B. EXHIBITION STORY */}
         <section className="section-padding border-y season04-story" style={{ background: 'white', position: 'relative', overflow: 'hidden' }}>
-          <h2 className="font-mono season04-section-heading" style={{ marginBottom: '30px', textAlign: 'center' }}>DESSERT MENU / 甜點目錄</h2>
+          <h2 className="font-mono season04-section-heading" style={{ marginBottom: '30px', textAlign: 'center' }}>這一季的故事</h2>
 
           {/* Season 04 story card: the narrative bridge from Wonder to Journey */}
           <div className="season04-story-card" style={{ marginBottom: '40px', padding: '30px', background: `linear-gradient(165deg, ${CONFIG.BRAND_COLORS.forestMid} 0%, ${CONFIG.BRAND_COLORS.forestDeep} 100%)`, borderRadius: '12px', border: '1px solid rgba(201, 205, 216, 0.35)', position: 'relative', overflow: 'hidden' }}>
@@ -3027,7 +3030,7 @@ const App = () => {
               <p>路的盡頭不是答案，是一份亮著綠光的甜點目錄，和一份剛好想吃的甜點。</p>
             </div>
           </div>
-          <h2 className="font-mono season04-menu-heading" style={{ marginBottom: '20px', textAlign: 'center' }}>DESSERT MENU / 甜點目錄</h2>
+          <h2 className="font-mono season04-menu-heading" style={{ marginBottom: '20px', textAlign: 'center' }}>甜點目錄</h2>
 
           {/* HIDDEN MENU SECTION (Daily Secret) */}
           {(() => {
@@ -3182,23 +3185,18 @@ const App = () => {
               });
             }}
           >
-            <div className="font-mono" style={{ fontSize: '0.8rem', opacity: 0.6, letterSpacing: '0.2em' }}>OPEN THE MENU</div>
-            <div style={{ fontSize: '1.8rem', fontWeight: 800, letterSpacing: '0.1em' }}>
-              甜點目錄
-              <span style={{ color: CONFIG.BRAND_COLORS.forestGold, marginLeft: '10px' }}>↗</span>
+            <div style={{ fontSize: '1.5rem', fontWeight: 800, letterSpacing: '0.06em', marginBottom: '10px', textWrap: 'balance' }}>
+              本季甜點與店內飲品
             </div>
-            <p style={{ fontSize: '0.9rem', opacity: 0.7, maxWidth: '300px', fontWeight: 400, margin: '0 0 10px 0' }}>
-              查看本季策展甜點與店內飲品
-            </p>
             <div style={{
               background: CONFIG.BRAND_COLORS.forestGold,
-              color: 'black',
-              padding: '8px 20px',
-              borderRadius: '20px',
-              fontSize: '0.8rem',
+              color: CONFIG.BRAND_COLORS.forestDeep,
+              padding: '10px 24px',
+              borderRadius: '24px',
+              fontSize: '0.95rem',
               fontWeight: 700
             }}>
-              OPEN THE COLLECTION
+              打開目錄 <span aria-hidden="true">→</span>
             </div>
           </button>
 
@@ -3607,71 +3605,6 @@ const App = () => {
               />
             </div>
 
-            {/* Coming Soon */}
-            <div style={{
-              borderRadius: '16px',
-              padding: '30px 20px',
-              background: 'rgba(255, 255, 255, 0.4)',
-              backdropFilter: 'blur(4px)',
-              border: '2px dashed rgba(0, 0, 0, 0.08)',
-              display: 'flex',
-              flexDirection: 'column',
-              alignItems: 'center',
-              justifyContent: 'center',
-              minHeight: '120px',
-              color: '#999',
-              position: 'relative',
-              transition: 'all 0.3s ease',
-              boxShadow: 'inset 0 0 20px rgba(0,0,0,0.02)',
-              userSelect: 'none'
-            }}>
-              <div style={{
-                fontSize: '1.8rem',
-                marginBottom: '10px',
-                opacity: 0.4,
-                filter: 'grayscale(1)'
-              }}>🚧</div>
-              <strong className="font-mono" style={{ fontSize: '0.9rem', letterSpacing: '0.15em', marginBottom: '6px', color: CONFIG.BRAND_COLORS.grayText }}>
-                新篇章準備中
-              </strong>
-              <div style={{ fontSize: '0.85rem', fontWeight: 600, color: CONFIG.BRAND_COLORS.grayText }}>
-                開放消息請留意官方公告
-              </div>
-
-              {/* Easter Egg #8 - 秘密計畫 */}
-              <img
-                src="https://res.cloudinary.com/dvizdsv4m/image/upload/f_auto,q_auto,w_96/v1768744157/Enter-02_t83hem.webp"
-                alt=""
-                aria-hidden="true"
-                loading="lazy"
-                decoding="async"
-                className={`easter-egg-icon ${foundEggs.includes(8) ? 'found' : ''}`}
-                onClick={() => openEasterEgg(8)}
-                style={{
-                  position: 'absolute',
-                  right: '12px',
-                  bottom: '12px',
-                  width: '24px',
-                  height: '24px',
-                  opacity: 0.1,
-                  cursor: 'pointer',
-                  transition: 'all 0.4s var(--ease-playful)',
-                  filter: 'grayscale(1)'
-                }}
-                onMouseOver={(e) => {
-                  e.currentTarget.style.opacity = '1';
-                  e.currentTarget.style.transform = 'scale(1.3) rotate(15deg)';
-                  e.currentTarget.style.filter = 'grayscale(0) drop-shadow(0 4px 8px rgba(0,0,0,0.2))';
-                }}
-                onMouseOut={(e) => {
-                  e.currentTarget.style.opacity = '0.1';
-                  e.currentTarget.style.transform = 'scale(1) rotate(0deg)';
-                  e.currentTarget.style.filter = 'grayscale(1)';
-                }}
-                title="?"
-              />
-            </div>
-
           </div>
         </div>
         {/* Container closing div removed */}
@@ -3731,9 +3664,35 @@ const App = () => {
               </ul>
             </div>
           </div>
-          <p style={{ textAlign: 'center', color: '#999', fontSize: '0.8rem' }}>
-            © {new Date().getFullYear()} {CONFIG.STORE_NAME_EN}. All Rights Reserved.
-          </p>
+          <div style={{ position: 'relative' }}>
+            <p style={{ textAlign: 'center', color: '#999', fontSize: '0.8rem', paddingInline: '40px' }}>
+              © {new Date().getFullYear()} {CONFIG.STORE_NAME_EN}. All Rights Reserved.
+            </p>
+            {/* Easter Egg #8：原本藏在「新篇章準備中」那一塊，該塊收起後移到這裡，9 個彩蛋才收得齊 */}
+            <img
+              src="https://res.cloudinary.com/dvizdsv4m/image/upload/f_auto,q_auto,w_96/v1768744157/Enter-02_t83hem.webp"
+              alt=""
+              aria-hidden="true"
+              loading="lazy"
+              decoding="async"
+              className={`easter-egg-icon ${foundEggs.includes(8) ? 'found' : ''}`}
+              onClick={() => openEasterEgg(8)}
+              style={{
+                position: 'absolute',
+                right: '4px',
+                top: '50%',
+                translate: '0 -50%',
+                width: '24px',
+                height: '24px',
+                opacity: 0.2,
+                cursor: 'pointer',
+                transition: 'all 0.3s ease'
+              }}
+              onMouseOver={(e) => { e.currentTarget.style.opacity = '1'; e.currentTarget.style.transform = 'scale(1.2) rotate(8deg)'; }}
+              onMouseOut={(e) => { e.currentTarget.style.opacity = '0.2'; e.currentTarget.style.transform = 'scale(1) rotate(0deg)'; }}
+              title="?"
+            />
+          </div>
         </footer >
       </div >
       </>}
@@ -3806,7 +3765,7 @@ const App = () => {
         </div>
       )}
 
-      {/* CART FEEDBACK TOAST (M7) */}
+      {/* 加入購物列的朗讀區（看不到，只給螢幕閱讀器；畫面上的提示在 .map-cart-bar） */}
       <div className="map-cart-feedback" role="status" aria-atomic="true">
         {cartToast && !showCheckoutConfirm && <span>{cartToast.message}</span>}
       </div>
@@ -3850,7 +3809,6 @@ const App = () => {
             <ModalCard className="modal-card season04-menu-modal-card" label="甜點目錄" onClose={() => setShowMenu(false)} companionSelector=".map-cart-bar">
               <div className="modal-header">
                 <div>
-                  <div className="font-mono" style={{ fontSize: '0.8rem', color: CONFIG.BRAND_COLORS.grayText }}>DESSERT MENU</div>
                   <h3 className="font-mono" style={{ margin: 0, fontSize: '1.5rem', letterSpacing: '0.05em' }}>甜點目錄</h3>
                 </div>
                 <button type="button" aria-label="關閉視窗" className="close-btn" onClick={() => setShowMenu(false)}>×</button>
@@ -5003,7 +4961,7 @@ const App = () => {
                     onMouseOver={(e) => e.currentTarget.style.transform = 'translateY(-2px)'}
                     onMouseOut={(e) => e.currentTarget.style.transform = 'translateY(0)'}
                   >
-                    前往 MBTI Lab 查看測驗歷史 →
+                    前往 MBTI Lab 查看測驗歷史 ↗
                   </a>
                 </div>
               </div>
@@ -5023,8 +4981,9 @@ const App = () => {
             transform: 'translateX(-50%)',
             width: '90%',
             maxWidth: '500px',
-            background: CONFIG.BRAND_COLORS.emotionBlack,
-            color: 'white',
+            background: CONFIG.BRAND_COLORS.forestDeep,
+            color: CONFIG.BRAND_COLORS.creamWhite,
+            border: '1px solid rgba(245, 240, 232, 0.28)',
             borderRadius: '50px',
             padding: '15px 25px',
             boxShadow: '0 10px 30px rgba(0,0,0,0.2)',
@@ -5033,14 +4992,17 @@ const App = () => {
             alignItems: 'center',
             zIndex: 1500,
           }}>
-            <div style={{ fontWeight: 700 }}>
-              已選 {cart.reduce((a, c) => a + c.count, 0)} 份甜點
-            </div>
-            <div style={{ display: 'flex', gap: '10px' }}>
+            {/* 加入提示直接顯示在這一列，不另外浮出一塊蓋住下一個商品；朗讀交給上面的 .map-cart-feedback */}
+            {cartToast ? (
+              <div key={cartToast.message} className="map-cart-bar-label is-added" aria-hidden="true">{cartToast.message}</div>
+            ) : (
+              <div className="map-cart-bar-label">已選 {cart.reduce((a, c) => a + c.count, 0)} 份甜點</div>
+            )}
+            <div style={{ display: 'flex', gap: '10px', flexShrink: 0 }}>
               <button onClick={clearCart} style={{ fontSize: '0.8rem', textDecoration: 'underline', color: 'inherit', background: 'none', border: 'none', cursor: 'pointer' }}>清空</button>
               <button data-checkout-trigger onClick={handleCheckout} style={{
-                background: 'white',
-                color: CONFIG.BRAND_COLORS.emotionBlack,
+                background: CONFIG.BRAND_COLORS.forestGold,
+                color: CONFIG.BRAND_COLORS.forestDeep,
                 padding: '8px 20px',
                 borderRadius: '30px',
                 fontWeight: 700,

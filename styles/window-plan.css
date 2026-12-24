@@ -155,13 +155,18 @@ body {
   filter: brightness(0) invert(1) !important;
 }
 
+.season04-hero-en {
+  color: var(--window-sun);
+  font-size: 0.8rem;
+  letter-spacing: 0.24em;
+}
+
 .season04-hero-logo h1 {
-  max-width: 7.2ch;
   color: var(--window-cream);
   font-size: clamp(2.65rem, 12vw, 3.25rem) !important;
   font-weight: 800 !important;
-  letter-spacing: -0.055em;
-  line-height: 0.98 !important;
+  letter-spacing: 0.02em;
+  line-height: 1.15 !important;
   opacity: 1 !important;
   text-wrap: balance;
 }
