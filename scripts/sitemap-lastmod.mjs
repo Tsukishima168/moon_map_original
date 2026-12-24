@@ -58,13 +58,17 @@ async function main() {
   if (!process.env.VERCEL && !args.includes('--force')) return console.log('sitemap：不在 Vercel，沿用 public/sitemap.xml 的日期');
   const outDir = args.find((arg) => !arg.startsWith('--')) ?? 'dist';
   const file = path.join(outDir, 'sitemap.xml');
+  // 失敗重試一次：這裡讀不到就會沿用舊日期，之後補不回來。
   const fetchPage = async (url) => {
-    try {
-      const response = await fetch(url, { redirect: 'manual', signal: AbortSignal.timeout(8000), headers: { 'user-agent': 'kiwimu-sitemap-build' } });
-      return { status: response.status, text: await response.text() };
-    } catch {
-      return null;
+    for (let attempt = 0; attempt < 2; attempt += 1) {
+      if (attempt) await new Promise((resolve) => setTimeout(resolve, 1500));
+      try {
+        const response = await fetch(url, { redirect: 'manual', signal: AbortSignal.timeout(8000), headers: { 'user-agent': 'kiwimu-sitemap-build' } });
+        const page = { status: response.status, text: await response.text() };
+        if (page.status < 500 && page.status !== 429) return page;
+      } catch { /* 再試一次 */ }
     }
+    return null;
   };
   const readBuilt = async (url) => {
     const name = decodeURIComponent(new URL(url).pathname).replace(/^\/|\/$/g, '');
