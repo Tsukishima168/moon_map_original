@@ -21,6 +21,7 @@ import {
   buildDiscordOrderPayload,
   buildGaPurchasePayload,
   buildLineOrderMessage,
+  buildLineOrderUrl,
   getPickupTimeSlots,
   parseCartUnitPrice,
   resolveMapOrderOutcome,
@@ -33,6 +34,7 @@ import {
   type CheckoutField,
   type CheckoutFieldErrors,
 } from './lib/map-order-client';
+import { OrderSendSteps } from './components/OrderSendSteps';
 import {
   attachMenuItemIds,
   sortPricesSmallToLarge,
@@ -1628,8 +1630,7 @@ const App = () => {
       }
 
       // 8. Redirect
-      const encodedMsg = encodeURIComponent(msg);
-      const lineUrl = `https://line.me/R/oaMessage/%40kiwimu/?${encodedMsg}`;
+      const lineUrl = buildLineOrderUrl(msg);
 
       setShowCheckoutConfirm(false);
       clearCart();
@@ -4294,6 +4295,9 @@ const App = () => {
                 >
                   {submitting ? '傳送中...' : '確認並傳送至 LINE ➔'}
                 </button>
+                <p style={{ margin: '8px 0 0', textAlign: 'center', textWrap: 'balance', fontSize: '0.8rem', lineHeight: 1.6, color: CONFIG.BRAND_COLORS.grayText }}>
+                  接著會帶你到 LINE，按下「傳送」才算完成。
+                </p>
                 </div>
               </div>
             </ModalCard>
@@ -4301,89 +4305,31 @@ const App = () => {
         )
       }
 
-      {/* DESKTOP ORDER SUCCESS MODAL */}
+      {/* 訂單存好後的視窗（手機從 LINE 返回時也會看到） */}
       {
         showDesktopOrderSuccess && (
           <div className="modal-overlay" onClick={() => setShowDesktopOrderSuccess(false)} style={{ zIndex: 3000 }}>
-            <ModalCard className="modal-card" label={orderUnconfirmed ? '訂單已送出，待門市確認' : '訂單已建立'} onClose={() => setShowDesktopOrderSuccess(false)} style={{ maxWidth: '500px', zIndex: 3001, background: '#fff' }}>
+            <ModalCard className="modal-card" label="還差一步：到 LINE 按「傳送」" onClose={() => setShowDesktopOrderSuccess(false)} style={{ maxWidth: '500px', zIndex: 3001, background: '#fff' }}>
               <div className="modal-header" style={{ background: CONFIG.BRAND_COLORS.forestGold }}>
-                <h3 className="font-mono" style={{ margin: 0 }}>{orderUnconfirmed ? '📨 訂單已送出・待門市確認' : '✅ 訂單已建立 Order Confirmed'}</h3>
+                <h3 className="font-mono" style={{ margin: 0 }}>還差一步</h3>
                 <button type="button" aria-label="關閉視窗" className="close-btn" onClick={() => setShowDesktopOrderSuccess(false)}>×</button>
               </div>
               <div className="modal-body">
-                <div style={{ textAlign: 'center', marginBottom: '30px' }}>
-                  <p style={{ fontSize: '1.1rem', fontWeight: 700, marginBottom: '10px' }}>
-                    {orderUnconfirmed ? '系統暫時無法確認訂單，請把訊息傳到 LINE，門市會回覆確認。' : '🎉 訂單已成功送出！'}
-                  </p>
-                  <p style={{ fontSize: '0.9rem', color: '#666', lineHeight: '1.6' }}>
-                    請完成以下步驟以確認訂單：
-                  </p>
-                </div>
+                <p style={{ margin: '0 0 20px', textAlign: 'center', fontSize: '1.05rem', fontWeight: 700, lineHeight: 1.7, textWrap: 'balance' }}>
+                  {orderUnconfirmed ? '系統暫時無法確認訂單，請把訊息傳到 LINE，門市會回覆確認。' : '到 LINE 按「傳送」，訂單才算完成。'}
+                </p>
 
-                <div style={{ background: '#f8f8f8', padding: '20px', borderRadius: '12px', marginBottom: '20px' }}>
-                  <div style={{ fontSize: '0.85rem', fontWeight: 700, marginBottom: '10px', color: '#333' }}>
-                    📋 步驟 1：複製訂單訊息
-                  </div>
-                  <button
-                    onClick={() => {
-                      copyTextWithNotice(
-                        orderMessage,
-                        '已複製訂單訊息到剪貼簿。',
-                        '目前裝置不支援一鍵複製，請手動複製下方訂單訊息。',
-                        '複製失敗，請手動複製下方訂單訊息。'
-                      );
-                    }}
-                    className="btn-primary"
-                    style={{
-                      width: '100%',
-                      background: 'black',
-                      color: CONFIG.BRAND_COLORS.forestGold,
-                      marginBottom: '15px'
-                    }}
-                  >
-                    📋 複製訊息到剪貼簿
-                  </button>
-
-                  <div style={{
-                    background: 'white',
-                    padding: '15px',
-                    borderRadius: '8px',
-                    fontSize: '0.75rem',
-                    maxHeight: '200px',
-                    overflowY: 'auto',
-                    whiteSpace: 'pre-wrap',
-                    fontFamily: MONO_FONT_STACK,
-                    border: '1px solid #ddd'
-                  }}>
-                    {orderMessage}
-                  </div>
-                </div>
-
-                <div style={{ background: '#fff3cd', padding: '20px', borderRadius: '12px', marginBottom: '20px', border: '2px solid #ffc107' }}>
-                  <div style={{ fontSize: '0.85rem', fontWeight: 700, marginBottom: '10px', color: '#856404' }}>
-                    📱 步驟 2：傳送到 LINE 官方帳號
-                  </div>
-                  <a
-                    href={CONFIG.LINKS.line_url}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="btn-primary"
-                    style={{
-                      width: '100%',
-                      display: 'block',
-                      textAlign: 'center',
-                      background: 'var(--c-line-brand)',
-                      color: 'white',
-                      textDecoration: 'none',
-                      padding: '12px'
-                    }}
-                  >
-                    💬 開啟月島甜點 LINE@
-                  </a>
-                  <p style={{ fontSize: '0.75rem', color: '#856404', marginTop: '10px', marginBottom: 0, textAlign: 'center' }}>
-                    點擊上方按鈕後，將剪貼簿的訊息貼上並傳送
-                  </p>
-                </div>
+                <OrderSendSteps
+                  mobile={isMobileDevice()}
+                  message={orderMessage}
+                  lineUrl={isMobileDevice() ? buildLineOrderUrl(orderMessage) : CONFIG.LINKS.line_url}
+                  onCopy={() => copyTextWithNotice(
+                    orderMessage,
+                    '已複製訂單訊息到剪貼簿。',
+                    '目前裝置不支援一鍵複製，請手動複製下方訂單訊息。',
+                    '複製失敗，請手動複製下方訂單訊息。'
+                  )}
+                />
 
                 {guestOrderId && !orderUnconfirmed && (
                   <div style={{ background: '#f8f8f8', padding: '20px', borderRadius: '12px', marginBottom: '20px' }}>
@@ -4405,7 +4351,7 @@ const App = () => {
                 )}
 
                 <div style={{ textAlign: 'center', fontSize: '0.8rem', color: CONFIG.BRAND_COLORS.grayText }}>
-                  完成付款後，我們會盡快與您確認訂單！
+                  {orderUnconfirmed ? '請等門市回覆金額，再轉帳。' : '匯款帳號寫在訊息裡。轉帳後，把後五碼回傳到同一個對話。'}
                 </div>
               </div>
             </ModalCard>
