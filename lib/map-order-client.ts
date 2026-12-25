@@ -204,6 +204,10 @@ export function buildLineOrderMessage(
   return msg;
 }
 
+/** 打開月島 LINE 對話並帶入訊息；LINE 規定要客人自己按傳送。 */
+export const buildLineOrderUrl = (message: string): string =>
+  `https://line.me/R/oaMessage/%40kiwimu/?${encodeURIComponent(message)}`;
+
 export function buildDiscordOrderPayload(
   outcome: ForwardableOutcome,
   contact: OrderContact,
