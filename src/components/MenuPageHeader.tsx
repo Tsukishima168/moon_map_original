@@ -26,6 +26,7 @@ export const MenuPageHeader = ({ pickupHint, onBrowse }: MenuPageHeaderProps) =>
       </div>
       <div className="menu-entry-actions">
         {onBrowse && <button type="button" onClick={onBrowse}>直接看甜點 ↓</button>}
+        <a href="https://shop.kiwimu.com/?from=map_menu_header">直接線上購買 ↗</a>
         <a href="/">回首頁</a>
       </div>
     </div>

@@ -26,7 +26,7 @@ export function OrderSendSteps({ mobile, message, lineUrl, onCopy }: OrderSendSt
         className="btn-primary"
         style={{ width: '100%', minHeight: '48px', display: 'block', textAlign: 'center', background: 'var(--c-line-brand)', color: 'white', textDecoration: 'none', padding: '12px' }}
       >
-        {mobile ? '打開 LINE，按「傳送」' : '打開月島的 LINE'}
+        {mobile ? '打開 LINE，按「傳送」 ↗' : '打開月島的 LINE ↗'}
       </a>
       <p style={hintStyle}>
         {mobile ? '訊息會自動帶入。已經傳送的話，關掉這個視窗就好。' : '已經傳送的話，關掉這個視窗就好。'}
